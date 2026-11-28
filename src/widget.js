@@ -14,7 +14,7 @@ import { clockSvg, VIEWBOX } from './clock-svg.js';
 import * as fmi from './fmi.js';
 
 const ICON_BASE = 'https://raw.githubusercontent.com/19115953/saakortit-iphone/main/icons';
-const SITE = 'https://saa.hittoon.fi';
+const SITE = 'https://saa.vartit.fi';
 const ARROWS = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];   // where the wind blows TO
 const sector = (deg) => Math.round((((deg % 360) + 360) % 360) / 45) % 8;
 

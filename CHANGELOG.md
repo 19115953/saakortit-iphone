@@ -1,5 +1,12 @@
 # Muutokset / Changelog
 
+## 0.1.1 – 2026-11-28
+
+- Sivuston uusi osoite on **saa.vartit.fi**: widgetin napautus avaa sen (vanha saa.hittoon.fi ohjaa
+  uuteen).
+
+*The web page moved to saa.vartit.fi; the widget's tap link uses it.*
+
 ## 0.1.0 – 2026-11-28
 
 - Ensimmäinen versio: sääkello Scriptable-widgettinä (pieni, keskikokoinen, suuri), sama malli kuin

@@ -42,7 +42,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         outfile: outFile,
         banner: {
             js: SCRIPTABLE_HEADER +
-                `// saakortit ${pkg.version}: sääkello (saa.hittoon.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.\n` +
+                `// saakortit ${pkg.version}: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.\n` +
                 `// Built from fmi-weather-app ${webVersion()}. https://github.com/19115953/saakortit-iphone\n` +
                 '// SVG renderer and glyph outlines from vartit-iphone; Liberation Sans, SIL Open Font License 1.1 (fonts/OFL.txt).\n',
         },

@@ -3,7 +3,7 @@
 Kotivalikon widget, joka näyttää yhden paikan sään seuraavat 12 tuntia **kellotauluna**: lämpötilat
 kellon numeroina, sääsymbolit niiden sisäpuolella, yö ja päivä juuri tälle paikalle laskettuna ja
 seuraavat päivät kellon alla. Sama sääkello kuin [Android-widgetissä](https://github.com/19115953/saakortit-android)
-ja sivulla [saa.hittoon.fi](https://saa.hittoon.fi). Tiedot tulevat **Ilmatieteen laitoksen avoimesta
+ja sivulla [saa.vartit.fi](https://saa.vartit.fi). Tiedot tulevat **Ilmatieteen laitoksen avoimesta
 datasta** (CC BY 4.0).
 
 Widget toimii ilmaisessa [Scriptable](https://apps.apple.com/app/scriptable/id1405459188)-sovelluksessa,
@@ -71,7 +71,7 @@ joten App Storea, Macia tai Applen kehittäjätiliä ei tarvita.
      (Scriptable kysyy luvan; sijainti pyöristetään noin 1 km:iin).
 
 Samaa skriptiä voi käyttää useassa widgetissä eri paikoilla. Widgetin napauttaminen avaa saman
-paikan sään selaimessa (saa.hittoon.fi).
+paikan sään selaimessa (saa.vartit.fi).
 
 **Päivitys:** aja asennusskripti (vaihe 2) uudelleen. Se korvaa Sääkortit-skriptin uusimmalla
 versiolla; widgetit jatkavat sellaisenaan.

@@ -1,8 +1,8 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: cloud-sun;
-// saakortit 0.1.0: sääkello (saa.hittoon.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
-// Built from fmi-weather-app 0.3.1. https://github.com/19115953/saakortit-iphone
+// saakortit 0.1.1: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
+// Built from fmi-weather-app 0.3.2. https://github.com/19115953/saakortit-iphone
 // SVG renderer and glyph outlines from vartit-iphone; Liberation Sans, SIL Open Font License 1.1 (fonts/OFL.txt).
 
 var saakortit = (() => {
@@ -1191,7 +1191,7 @@ var saakortit = (() => {
   async function getJson(params) {
     const req = new Request(`${BASE}?${query(params)}`);
     req.timeoutInterval = 15;
-    req.headers = { "User-Agent": `saakortit-iphone/${"0.1.0"} (claude_koodari@pm.me)` };
+    req.headers = { "User-Agent": `saakortit-iphone/${"0.1.1"} (claude_koodari@pm.me)` };
     const body = await req.loadString();
     const status = req.response?.statusCode ?? 0;
     if (status < 200 || status > 299) throw new FmiError(status, body.trim().slice(0, 200) || `FMI HTTP ${status}`);
@@ -1248,7 +1248,7 @@ var saakortit = (() => {
 
   // src/widget.js
   var ICON_BASE = "https://raw.githubusercontent.com/19115953/saakortit-iphone/main/icons";
-  var SITE = "https://saa.hittoon.fi";
+  var SITE = "https://saa.vartit.fi";
   var ARROWS = ["\u2193", "\u2199", "\u2190", "\u2196", "\u2191", "\u2197", "\u2192", "\u2198"];
   var sector = (deg) => Math.round((deg % 360 + 360) % 360 / 45) % 8;
   var SIZES = {
