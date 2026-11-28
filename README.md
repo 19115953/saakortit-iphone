@@ -25,7 +25,7 @@ Valmis. Tarkemmat ohjeet ja kuvat alempana.
 
 | Suuri | Keskikokoinen (tumma tila) | Pieni |
 |---|---|---|
-| <img src="screenshots/suuri.png" width="300" alt="Suuri widget: Tampere −0,3°, sääkello ja kellon alla neljä seuraavaa päivää"> | <img src="screenshots/keskikokoinen-tumma.png" width="300" alt="Keskikokoinen widget tummassa tilassa: kello vasemmalla, oikealla paikka, lämpötila ja kolme päivää"> | <img src="screenshots/pieni.png" width="150" alt="Pieni widget: pelkkä sääkello"> |
+| <img src="screenshots/suuri.png" width="300" alt="Suuri widget: Tampere −0,3°, sääkello tuulinuolineen (6 m/s) ja kellon alla neljä seuraavaa päivää"> | <img src="screenshots/keskikokoinen-tumma.png" width="300" alt="Keskikokoinen widget tummassa tilassa: kello vasemmalla, oikealla paikka, lämpötila ja kolme päivää"> | <img src="screenshots/pieni.png" width="150" alt="Pieni widget: pelkkä sääkello"> |
 
 <img src="screenshots/android-puhelimessa.png" width="260" alt="Sama sääkello oikeassa puhelimessa (Android-widget): Joensuu −2,9°, kello ja sen alla neljä päivää">
 
