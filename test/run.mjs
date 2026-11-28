@@ -1,0 +1,147 @@
+// Tests for the Scriptable widget, run in Node:
+//  1. dist/saakortit.js end to end under a mocked Scriptable: every size in light and dark renders
+//     an image; place from the parameter, the phone's location when empty; unknown place and
+//     offline messages; FMI answers cached (no re-download within the TTL), stale cache used offline.
+//  2. The clock alone (src/clock-svg.js) on simulated extremes: 12 hours, seam text, sun/moon marks
+//     (polar night, midnight sun, noon passing), and svg-render vs librsvg (same SVG, per-pixel).
+// PNGs of every render go to test/out/ for looking at.
+//
+//   npm run build && npm test
+
+import assert from 'node:assert/strict';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import sharp from 'sharp';
+import { buildOptions } from '../build.mjs';
+import { createScriptable } from './scriptable-mock.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const outDir = join(here, 'out');
+mkdirSync(outDir, { recursive: true });
+const fixture = (f) => JSON.parse(readFileSync(join(here, 'fixtures', f), 'utf8'));
+const fixtures = {
+    forecast: fixture('forecast-tampere.json'),
+    observations: fixture('obs-tampere.json'),
+    places: { tampere: [{ name: 'Tampere', region: 'Suomi', lat: 61.49911, lon: 23.78712 }] },
+};
+const code = readFileSync(join(here, '../dist/saakortit.js'), 'utf8').replace(/^\/\/.*\n/gm, '');
+const iconsDir = join(here, '../icons');
+// The fixtures: forecast from 2026-11-28 16:00, observations until ~15:40 (Helsinki time).
+const nowIso = new Date((fixtures.forecast[0].epochtime - 900) * 1000).toISOString();
+
+const png = async (svg, name, background) => {
+    let img = sharp(Buffer.from(svg));
+    if (background) img = img.flatten({ background });
+    await img.png().toFile(join(outDir, `${name}.png`));
+};
+
+let passed = 0;
+const test = async (name, fn) => { await fn(); passed++; console.log(`ok - ${name}`); };
+
+// ------------------------------------------------------------ end to end ----
+
+for (const family of ['small', 'medium', 'large']) {
+    for (const dark of [false, true]) {
+        await test(`${family} ${dark ? 'dark' : 'light'} widget renders`, async () => {
+            const sc = createScriptable({ fixtures, iconsDir, family, nowIso, parameter: 'Tampere', dark });
+            const out = await sc.run(code);
+            assert.ok(out.completed);
+            const item = out.widget.items.find((i) => i.type === 'image');
+            assert.ok(item, `no image: ${JSON.stringify(out.widget.items)} ${out.logs.join(' | ')}`);
+            assert.match(item.image.svg, /<image href="data:image\/png;base64,/);   // symbols drawn
+            if (family !== 'small') assert.ok(out.texts.includes('Tampere'));
+            if (family === 'large') assert.ok(out.texts.some((t) => /^\p{Lu}\p{Ll} \d+\.\d+\.$/u.test(t)), 'day strip labels');
+            assert.match(out.widget.url, /^https:\/\/saa\.hittoon\.fi\/\?w=@61\.50,23\.79:hourly-p$/);
+            await png(item.image.svg, `widget-${family}-${dark ? 'dark' : 'light'}`, dark ? '#18222d' : '#ffffff');
+        });
+    }
+}
+
+await test('empty parameter uses the phone location', async () => {
+    const sc = createScriptable({ fixtures, iconsDir, family: 'large', nowIso, parameter: '' });
+    const out = await sc.run(code);
+    assert.ok(out.located);
+    assert.ok(out.texts.includes('Tampereen keskusta'));
+});
+
+await test('unknown place shows a message', async () => {
+    const sc = createScriptable({ fixtures, iconsDir, family: 'large', nowIso, parameter: 'Eiolemassa' });
+    const out = await sc.run(code);
+    assert.match(out.widget.items.find((i) => i.type === 'text').text, /Paikkaa ”Eiolemassa” ei löytynyt/);
+});
+
+await test('FMI answers are cached; stale cache is used offline; no cache offline = message', async () => {
+    const files = new Map();
+    const first = await createScriptable({ fixtures, iconsDir, family: 'large', nowIso, parameter: 'Tampere', files }).run(code);
+    const fmiCalls = (o) => o.requests.filter((u) => u.includes('opendata.fmi.fi')).length;
+    assert.equal(fmiCalls(first), 3);   // place, forecast, observations
+    const second = await createScriptable({ fixtures, iconsDir, family: 'large', nowIso, parameter: 'Tampere', files }).run(code);
+    assert.equal(second.requests.length, 0, 'everything (incl. icons) from the cache');
+    const later = new Date(Date.parse(nowIso) + 3600e3).toISOString();
+    const offline = await createScriptable({ fixtures, iconsDir, family: 'large', nowIso: later, parameter: 'Tampere', files, fetchFails: true }).run(code);
+    assert.ok(offline.widget.items.some((i) => i.type === 'image'), 'stale data still drawn');
+    const empty = await createScriptable({ fixtures, iconsDir, family: 'large', nowIso, parameter: 'Tampere', fetchFails: true }).run(code);
+    assert.match(empty.widget.items.find((i) => i.type === 'text').text, /Säätietoja ei saatu/);
+});
+
+// --------------------------------------------------------- clock alone ----
+
+const bundle = await build({ ...buildOptions(), entryPoints: [join(here, '../src/clock-svg.js')], format: 'esm', write: false });
+const modPath = join(outDir, 'clock-svg.mjs');
+(await import('node:fs')).writeFileSync(modPath, bundle.outputFiles[0].text);
+const { clockSvg } = await import(pathToFileURL(modPath).href);
+const rendererBundle = await build({ ...buildOptions(), entryPoints: [join(here, '../src/svg-render.js')], format: 'esm', write: false });
+const rPath = join(outDir, 'svg-render.mjs');
+(await import('node:fs')).writeFileSync(rPath, rendererBundle.outputFiles[0].text);
+const { renderSvg } = await import(pathToFileURL(rPath).href);
+
+const steps = (startIso, temps, sym = 7) => {
+    const t0 = Date.parse(startIso) / 1000;
+    return temps.map((t, i) => ({ epochtime: t0 + i * 3600, temperature: t, smartsymbol: sym }));
+};
+const SCENARIOS = [
+    { name: 'warm-front', iso: '2027-01-15T06:00:00+02:00', temps: [-35, -34.5, -33, -30, -26, -21, -16, -12, -9, -7, -6, -5.5, -5], lat: 67.42, lon: 26.58, mark: 'sun' },
+    { name: 'freeze', iso: '2027-02-02T15:00:00+02:00', temps: [-3, -4, -6, -9, -13, -17, -20, -23, -25, -27, -29, -30, -31], lat: 67.65, lon: 24.91, mark: 'moon' },
+    { name: 'midnight-sun', iso: '2027-06-21T18:00:00+03:00', temps: [16, 15, 14, 12, 11, 10, 9, 9, 10, 12, 14, 16, 17], lat: 69.91, lon: 27.03, mark: 'midnight-sun', sym: 1 },
+    { name: 'polar-night', iso: '2026-11-29T07:00:00+02:00', temps: Array(13).fill(-5), lat: 69.91, lon: 27.03, mark: 'sun-below-horizon' },
+    { name: 'noon-passing', iso: '2026-11-10T12:00:00+02:00', temps: [3, 2.6, 2.2, 1.6, 1.1, 0.6, 0.1, -0.4, -1, -1.8, -2.6, -3.3, -4], lat: 62.89, lon: 27.68, mark: 'moon', nowAtStart: true },
+];
+for (const s of SCENARIOS) {
+    await test(`clock: ${s.name}`, async () => {
+        const hours = steps(s.iso, s.temps, s.sym);
+        const now = hours[0].epochtime - (s.nowAtStart ? 0 : 900);
+        for (const dark of [false, true]) {
+            const c = clockSvg({ hours, base: s.temps[0], now, lat: s.lat, lon: s.lon, dark });
+            assert.equal(c.symbols.length, 12);
+            assert.equal(c.mark, s.mark);
+            assert.match(c.seamText, /^(ma|ti|ke|to|pe|la|su) \d{1,2}\.\d{2}$/);
+            assert.doesNotMatch(c.svg, /°/);   // no degree signs on the face
+            await png(c.svg, `clock-${s.name}-${dark ? 'dark' : 'light'}`);
+        }
+    });
+}
+
+await test('svg-render draws the clock like librsvg', async () => {
+    const hours = steps(SCENARIOS[0].iso, SCENARIOS[0].temps);
+    const { svg } = clockSvg({ hours, base: -35, now: hours[0].epochtime - 900, lat: 67.42, lon: 26.58, dark: false });
+    const W = 300;
+    const els = [];
+    const hex = (n) => Math.round(n).toString(16).padStart(2, '0');
+    renderSvg(svg, {
+        fill: (rings, c) => els.push(`<path d="${rings.map((r) => `M${r.map((p) => p.join(' ')).join('L')}Z`).join('')}" fill="#${hex(c.r)}${hex(c.g)}${hex(c.b)}" fill-opacity="${c.a}"/>`),
+        stroke: (lines, w, c) => els.push(`<path d="${lines.map((l) => `M${l.pts.map((p) => p.join(' ')).join('L')}${l.closed ? 'Z' : ''}`).join('')}" fill="none" stroke="#${hex(c.r)}${hex(c.g)}${hex(c.b)}" stroke-opacity="${c.a}" stroke-width="${w}"/>`),
+    }, { x: 0, y: 0, width: W, height: W }, { tolerance: 0.1 });
+    const ours = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}">${els.join('')}</svg>`;
+    const raw = async (s) => sharp(Buffer.from(s)).resize(W, W).flatten({ background: '#ffffff' }).raw().toBuffer();
+    const [a, b] = await Promise.all([raw(ours), raw(svg)]);
+    let differ = 0;
+    for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 90) differ++;
+    const pct = (differ / (W * W)) * 100;
+    await png(ours, 'renderer-ours', '#ffffff');
+    await png(svg, 'renderer-librsvg', '#ffffff');
+    assert.ok(pct < 2, `${pct.toFixed(2)} % of pixels differ`);   // glyph outlines vs librsvg's own font
+});
+
+console.log(`\n${passed} tests passed`);

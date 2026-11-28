@@ -1,0 +1,15 @@
+{
+  "name": "saakortit-iphone",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "icons": "node tools/make-icons.mjs",
+    "build": "node build.mjs",
+    "test": "node test/run.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "sharp": "^0.34.0"
+  }
+}
