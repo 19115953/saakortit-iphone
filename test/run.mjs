@@ -53,7 +53,7 @@ for (const family of ['small', 'medium', 'large']) {
             assert.match(item.image.svg, /<image href="data:image\/png;base64,/);   // symbols drawn
             if (family !== 'small') assert.ok(out.texts.includes('Tampere'));
             if (family === 'large') assert.ok(out.texts.some((t) => /^\p{Lu}\p{Ll} \d+\.\d+\.$/u.test(t)), 'day strip labels');
-            assert.match(out.widget.url, /^https:\/\/saa\.hittoon\.fi\/\?w=@61\.50,23\.79:hourly-p$/);
+            assert.match(out.widget.url, /^https:\/\/saa\.vartit\.fi\/\?w=@61\.50,23\.79:hourly-p$/);
             await png(item.image.svg, `widget-${family}-${dark ? 'dark' : 'light'}`, dark ? '#18222d' : '#ffffff');
         });
     }
