@@ -13,9 +13,24 @@ joten App Storea, Macia tai Applen kehittäjätiliä ei tarvita.
 > ennusteella 28.11.2026), eivät iPhonen kuvakaappauksia. **Tämä ei ole Ilmatieteen laitoksen
 > sovellus.** Palaute on tervetullutta.
 
+## Pikaohje
+
+1. Asenna ilmainen **[Scriptable](https://apps.apple.com/app/scriptable/id1405459188)** App Storesta.
+2. Avaa Scriptable → **+** oikeassa yläkulmassa → liitä [alla oleva asennuskoodi](#asennus) → **▶**.
+3. Kotivalikossa: paina pitkään → **Muokkaa** → **Lisää widget** → **Scriptable** → **suuri** koko.
+4. Paina widgettiä pitkään → **Muokkaa widgetiä** → *Script*: **Sääkortit**, *Parameter*: paikka,
+   esim. `Joensuu` (tyhjä = puhelimen sijainti).
+
+Valmis. Tarkemmat ohjeet ja kuvat alempana.
+
 | Suuri | Keskikokoinen (tumma tila) | Pieni |
 |---|---|---|
 | <img src="screenshots/suuri.png" width="300" alt="Suuri widget: Tampere −0,3°, sääkello ja kellon alla neljä seuraavaa päivää"> | <img src="screenshots/keskikokoinen-tumma.png" width="300" alt="Keskikokoinen widget tummassa tilassa: kello vasemmalla, oikealla paikka, lämpötila ja kolme päivää"> | <img src="screenshots/pieni.png" width="150" alt="Pieni widget: pelkkä sääkello"> |
+
+<img src="screenshots/android-puhelimessa.png" width="260" alt="Sama sääkello oikeassa puhelimessa (Android-widget): Joensuu −2,9°, kello ja sen alla neljä päivää">
+
+*Sama sääkello oikeassa puhelimessa ([Android-versio](https://github.com/19115953/saakortit-android),
+läpinäkyvä tausta). iPhonessa tausta on aina vaalea tai tumma.*
 
 ## Sääkellon lukeminen
 
@@ -87,6 +102,18 @@ versiolla; widgetit jatkavat sellaisenaan.
 - Ennuste haetaan enintään puolen tunnin välein ja havainnot 10 minuutin välein; ilman verkkoa
   näytetään viimeisimmät tiedot.
 - Sääsymbolit ladataan tästä reposta ensimmäisellä kerralla ja tallennetaan puhelimeen.
+
+## Jos jokin ei toimi
+
+- **Widget on tyhjä tai näyttää "Säätietoja ei saatu":** avaa Scriptable ja aja **Sääkortit**
+  kerran (▶). Ensimmäisellä kerralla se lataa sääsymbolit, ja sen jälkeen widget päivittyy itsestään.
+- **"Paikkaa ei löytynyt":** tarkista Parameter-kentän kirjoitusasu. Ääkköset toimivat
+  (`Kilpisjärvi`). Saman nimisiä paikkoja voi tarkentaa kunnalla: `Levi,Kittilä`.
+- **Sijainti ei toimi (Parameter tyhjä):** salli Scriptablelle sijainti (*Asetukset → Scriptable →
+  Sijainti → Kun appia käytetään* tai *Aina*). Ilman lupaa widget näyttää Helsingin.
+- **Kellonaika näyttää vanhaa:** iPhone päivittää widgettejä omaan tahtiinsa. Scriptablen avaaminen
+  päivittää heti.
+- **Päivitys uuteen versioon:** aja asennuskoodi uudelleen (Scriptablessa skripti, johon liitit sen).
 
 ## Tietosuoja
 
