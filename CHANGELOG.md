@@ -2,8 +2,7 @@
 
 ## 0.1.1 – 2026-11-28
 
-- Sivuston uusi osoite on **saa.vartit.fi**: widgetin napautus avaa sen (vanha saa.hittoon.fi ohjaa
-  uuteen).
+- Sivuston uusi osoite on **saa.vartit.fi**: widgetin napautus avaa sen.
 
 *The web page moved to saa.vartit.fi; the widget's tap link uses it.*
 
