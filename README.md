@@ -41,6 +41,10 @@ läpinäkyvä tausta). iPhonessa tausta on aina vaalea tai tumma.*
 - **Palkit** keskellä: ulospäin = lämpimämpi kuin nyt, sisäänpäin = kylmempi. Väri liukuu
   keskirenkaalta päähän: nykyisen lämpötilan väri → muutoksen suunta (oranssi lämpenee, sininen
   kylmenee) → ennustetun tunnin lämpötilan väri. Keskellä on nykyinen lämpötila.
+- **Tuulinuoli** keskikiekon ympärillä (0.3.0): kärki osoittaa, minne tuuli puhaltaa seuraavien 12 tunnin
+  aikana, ja vastakkaisen puolen kuplassa on keskituuli (m/s). Väri: tavallinen alle 8 m/s, turkoosi
+  8–13, violetti 14 tai yli. Kääntyvä tuuli piirretään haaleana. Alle 2 m/s kiekon ympärillä on
+  kaksoisrengas (tyyntä).
 - **Tumma tausta on yö** juuri tällä paikalla (auringon korkeudesta laskettuna), hämärä liukuu
   vaaleasta tummaan.
 - **Klo 12:n kohdalla** on aurinko (keskipäivä) tai kuu oikeassa vaiheessaan (keskiyö, vieressä uuden
@@ -149,7 +153,7 @@ npm test         # Scriptable-mock: kaikki koot vaaleana ja tummana, välimuisti
 
 A home-screen weather widget for iPhone: the next 12 hours for one place as a **clock face**
 (temperatures as the hour values, weather symbols inside them, day and night computed for the place,
-the next days under the clock). The same weather clock as the [Android widget](https://github.com/19115953/saakortit-android).
+the 12-hour wind as an arrow with the mean speed in a bubble, the next days under the clock). The same weather clock as the [Android widget](https://github.com/19115953/saakortit-android).
 Data: **Finnish Meteorological Institute open data** (CC BY 4.0). **Not an FMI app.**
 
 - Runs in the free **Scriptable** app: create a new script, paste [install.js](install.js), run it,

@@ -10,6 +10,10 @@
 //  - night where the sun is below the horizon at this place (twilight 0…−6°), stars
 //  - 12 o'clock: sun / sun under the horizon (polar night) / midnight sun / moon at its phase
 //  - seam: narrow empty sector where +12 h meets now, with the end time
+//  - wind (design/saakello-tuuli-preview.html, round 9): split arrow, shaft hidden under the centre
+//    disc; head = where the 12-hour wind blows TO, tail = where it comes FROM, ending in a bubble with
+//    the mean speed; vector-average direction, unsteady wind = fainter (colour mixed toward the disc
+//    colour: svg-render fades elements one by one, not as a layer); under 2 m/s a calm ring
 // svg-render understands: path (A arcs), circle, text (dy, anchor, weight, rotate transform),
 // clip-path of convex shapes, fill-opacity. Text is centred with dy=".35em".
 
@@ -18,6 +22,7 @@ import { sunAltitude, nightness, moonPhase, HORIZON } from './astro.js';
 
 const C = 150, R_FACE = 146, R_DAYMARK = 139, R_TEMP = 128, R_TEMP_12 = 119, R_SYM = 96, SYM_SIZE = 25;
 const R_BASE = 62, REACH = 20, R_CENTER = 36, SEAM_HALF = 5.5, R_SEAM_TEXT = 114, BAR_HALF = 10, SUBARCS = 96;
+const WIND_MIN = 2, R_WIND_HEAD = 61, R_BUBBLE = 64, R_CALM = 40;
 /** The face is cropped to its rim (like the Android widget): viewBox radius 149.6. */
 export const VIEWBOX = { x: 0.4, y: 0.4, size: 299.2 };
 
@@ -50,6 +55,45 @@ export const tempColor = (t) => t <= -0.5 ? mix('#8db8f2', '#1f4fa3', (-t - 0.5)
 export const changeColor = (d) => Math.abs(d) < 0.5 ? '#c3cbd4' : d > 0 ? mix('#f6a55a', '#d9480f', (d - 0.5) / 7.5) : mix('#6f9be0', '#1f4fa3', (-d - 0.5) / 7.5);
 const tempClass = (t) => (t >= 0.5 ? 1 : t <= -0.5 ? -1 : 0);
 
+/** Wind colour (ClockModel.windColor): ink under 8 m/s, teal 8–13, violet from 14. */
+export const windColor = (ms, dark) => ms >= 14 ? (dark ? '#d8b4fe' : '#7e22ce') : ms >= 8 ? (dark ? '#5eead4' : '#0f766e') : (dark ? '#e7edf3' : '#13212e');
+
+/**
+ * 12-hour wind (ClockModel.windOf): vector average of the hourly winds for the direction, plain
+ * average for the speed; null when fewer than 9 hours have wind. FMI winddirection = comes FROM.
+ * @returns {{bearing: number, from: number, mean: number, steady: number, strength: number, calm: boolean, label: string}|null}
+ */
+export function windOf(rows) {
+    const ok = rows.filter((r) => r.windspeedms != null && r.winddirection != null);
+    if (ok.length < 9) return null;
+    let u = 0, v = 0, sum = 0;
+    for (const r of ok) { const b = (r.winddirection + 180) * Math.PI / 180; u += r.windspeedms * Math.sin(b); v += r.windspeedms * Math.cos(b); sum += r.windspeedms; }
+    const mean = sum / ok.length, vec = Math.hypot(u, v) / ok.length, steady = mean > 0 ? vec / mean : 0;
+    const bearing = ((Math.atan2(u, v) * 180 / Math.PI) + 360) % 360;
+    return { bearing, from: (bearing + 180) % 360, mean, steady, strength: Math.max(0, Math.min(1, (steady - 0.3) / 0.6)), calm: mean < WIND_MIN, label: String(Math.round(mean)) };
+}
+const angleGap = (a, b) => { const d = Math.abs((((a - b) % 360) + 360) % 360); return Math.min(d, 360 - d); };
+
+function windMarks(w, p, dark) {
+    const ink = windColor(w.mean, dark);
+    const line = (rot, r1, col, width) => `<path d="M${C} ${C - R_CENTER}L${C} ${C - r1}" transform="rotate(${f1(rot)} ${C} ${C})" stroke="${col}" stroke-width="${width}" stroke-linecap="round" fill="none"/>`;
+    if (w.calm) {
+        return `<circle cx="${C}" cy="${C}" r="${R_CALM}" fill="none" stroke="${p.centre}" stroke-width="4.5"/>`
+            + `<circle cx="${C}" cy="${C}" r="${R_CALM}" fill="none" stroke="${ink}" stroke-width="1.6"/>`;
+    }
+    const faded = mix(p.centre, ink, 0.5 + 0.5 * w.strength), bubbleInk = mix(p.centre, ink, Math.max(0.8, 0.5 + 0.5 * w.strength));
+    const head = `M${C} ${C - R_WIND_HEAD}L${C + 9.5} ${C - 43}L${C - 9.5} ${C - 43}Z`;
+    let s = line(w.bearing, 44, p.centre, 6.5)
+        + `<path d="${head}" transform="rotate(${f1(w.bearing)} ${C} ${C})" fill="${p.centre}" stroke="${p.centre}" stroke-width="3.5" stroke-linejoin="round"/>`
+        + line(w.bearing, 44, faded, 2.9)
+        + `<path d="${head}" transform="rotate(${f1(w.bearing)} ${C} ${C})" fill="${faded}"/>`
+        + line(w.from, 62, p.centre, 6.5) + line(w.from, 62, faded, 2.9);
+    const [bx, by] = pt(w.from, R_BUBBLE), bw = w.label.length > 1 ? 32 : 24, bh = 24;
+    s += `<rect x="${f1(bx - bw / 2)}" y="${f1(by - bh / 2)}" width="${bw}" height="${bh}" rx="${bh / 2}" fill="${p.centre}" stroke="${bubbleInk}" stroke-width="2"/>`
+        + `<text x="${f1(bx)}" y="${f1(by + 0.5)}" dy=".35em" font-size="16" font-weight="700" text-anchor="middle" fill="${bubbleInk}">${esc(w.label)}</text>`;
+    return s;
+}
+
 /**
  * @param {object} o
  * @param {object[]} o.hours  the next 12 FMI forecast steps (weather.js nextHours)
@@ -59,7 +103,7 @@ const tempClass = (t) => (t >= 0.5 ? 1 : t <= -0.5 ? -1 : 0);
  * @param {number} o.lon
  * @param {boolean} o.dark
  * @param {number} [o.centreDecimals=1]  same precision as the header
- * @returns {{svg: string, symbols: {code: number, white: boolean, x: number, y: number, size: number}[], seamText: string, mark: string}|null}
+ * @returns {{svg: string, symbols: {code: number, white: boolean, x: number, y: number, size: number}[], seamText: string, mark: string, wind: object|null, seamR: number}|null}
  */
 export function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 }) {
     const rows = hours.slice(0, 12);
@@ -117,10 +161,13 @@ export function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 
     // Seam with the end time, written along the radius.
     const end = rows[11].epochtime + 1800, ep = parts(end);
     const seamText = `${formatWeekday(end)} ${ep.h}.${String(ep.m).padStart(2, '0')}`;
+    // The wind's tail + bubble on the seam: the end time moves out a little and gets smaller.
+    const wind = windOf(rows), tailOnSeam = !!wind && !wind.calm && angleGap(wind.from, a0) < 14;
+    const seamR = tailOnSeam ? 118 : R_SEAM_TEXT;
     s += `<path d="${wedge(a0 - SEAM_HALF, a0 + SEAM_HALF, R_CENTER, R_FACE + 1)}" fill="${p.seam}"/>`;
     {
-        const norm = ((a0 % 360) + 360) % 360, [x, y] = pt(a0, R_SEAM_TEXT);
-        s += `<text x="${f1(x)}" y="${f1(y)}" dy=".35em" transform="rotate(${f1(norm > 180 ? a0 + 90 : a0 - 90)} ${f1(x)} ${f1(y)})" font-size="13" font-weight="700" text-anchor="middle" fill="${p.seamText}">${esc(seamText)}</text>`;
+        const norm = ((a0 % 360) + 360) % 360, [x, y] = pt(a0, seamR);
+        s += `<text x="${f1(x)}" y="${f1(y)}" dy=".35em" transform="rotate(${f1(norm > 180 ? a0 + 90 : a0 - 90)} ${f1(x)} ${f1(y)})" font-size="${tailOnSeam ? 12 : 13}" font-weight="700" text-anchor="middle" fill="${p.seamText}">${esc(seamText)}</text>`;
     }
 
     // Outer ring: temperatures; symbols are returned for the caller to draw.
@@ -179,7 +226,8 @@ export function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 
         s += `<g transform="translate(${f1(mx)} ${f1(my)}) rotate(${tilt})"><circle r="${R}" fill="#5d6680" stroke="#f1f3f6" stroke-opacity="0.5" stroke-width="0.8"/>${lit}</g>` + weekday(10);
     }
 
-    // Centre: the current temperature; now: arrowhead on the rim.
+    // Wind under the centre disc (the disc hides the shaft), then the centre: the current temperature.
+    if (wind) s += windMarks(wind, p, dark);
     s += `<circle cx="${C}" cy="${C}" r="${R_CENTER}" fill="${p.centre}"/>`;
     s += `<text x="${C}" y="${C - 3}" dy=".35em" font-size="19" font-weight="700" text-anchor="middle" fill="${p.ink}">${esc(plain(base, centreDecimals))}</text>`;
     s += `<text x="${C}" y="${C + 15}" dy=".35em" font-size="10" text-anchor="middle" fill="${p.muted}">nyt</text>`;
@@ -187,5 +235,5 @@ export function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 
     s += `<path d="M${f1(px)} ${f1(py)}L${f1(lx)} ${f1(ly)}L${f1(rx)} ${f1(ry)}Z" fill="${p.ink}" stroke="${p.bg}" stroke-width="2" stroke-linejoin="round"/>`;
 
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEWBOX.x} ${VIEWBOX.y} ${VIEWBOX.size} ${VIEWBOX.size}">${s}</svg>`;
-    return { svg, symbols, seamText, mark };
+    return { svg, symbols, seamText, mark, wind, seamR };
 }

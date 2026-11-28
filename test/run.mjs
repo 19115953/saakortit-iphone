@@ -99,7 +99,7 @@ await test('FMI answers are cached; stale cache is used offline; no cache offlin
 const bundle = await build({ ...buildOptions(), entryPoints: [join(here, '../src/clock-svg.js')], format: 'esm', write: false });
 const modPath = join(outDir, 'clock-svg.mjs');
 (await import('node:fs')).writeFileSync(modPath, bundle.outputFiles[0].text);
-const { clockSvg } = await import(pathToFileURL(modPath).href);
+const { clockSvg, windOf } = await import(pathToFileURL(modPath).href);
 const rendererBundle = await build({ ...buildOptions(), entryPoints: [join(here, '../src/svg-render.js')], format: 'esm', write: false });
 const rPath = join(outDir, 'svg-render.mjs');
 (await import('node:fs')).writeFileSync(rPath, rendererBundle.outputFiles[0].text);
@@ -130,6 +130,40 @@ for (const s of SCENARIOS) {
         }
     });
 }
+
+const windy = (startIso, temps, ws, wd) => steps(startIso, temps).map((r, i) => ({ ...r, windspeedms: ws[i], winddirection: wd[i] }));
+
+await test('wind: vector average across north, turning wind fades, calm, missing data', async () => {
+    const north = windOf(windy('2027-03-12T09:00:00+02:00', Array(12).fill(1), Array(12).fill(6), Array.from({ length: 12 }, (_, i) => (i % 2 ? 10 : 350))));
+    assert.ok(Math.abs(north.bearing - 180) < 0.5 && north.steady > 0.98 && north.label === '6');
+    const breeze = windOf(windy('2027-03-12T09:00:00+02:00', Array(12).fill(1), Array(12).fill(4), Array.from({ length: 12 }, (_, i) => (i < 6 ? 0 : 180))));
+    assert.ok(breeze.steady < 0.05 && breeze.strength === 0);
+    assert.ok(windOf(windy('2027-03-12T09:00:00+02:00', Array(12).fill(1), Array(12).fill(1), Array.from({ length: 12 }, (_, i) => i * 30))).calm);
+    assert.equal(windOf(steps('2027-03-12T09:00:00+02:00', Array(12).fill(1))), null);
+});
+
+await test('wind on the clock: storm bubble, tail on the seam, calm ring', async () => {
+    const iso = '2026-10-20T08:00:00+03:00';
+    const storm = windy(iso, [10, 10.5, 11, 11, 11.5, 11, 10.5, 10, 9.5, 9, 8.5, 8, 7.5], [12, 14, 16, 18, 20, 21, 20, 19, 17, 15, 13, 12, 11], [200, 205, 210, 215, 220, 225, 225, 230, 235, 240, 245, 250, 255]);
+    for (const dark of [false, true]) {
+        const c = clockSvg({ hours: storm, base: 10, now: storm[0].epochtime - 900, lat: 59.82, lon: 22.97, dark });
+        assert.match(c.svg, /<rect [^>]*rx="12"/);
+        assert.match(c.svg, />16<\/text>/);
+        assert.match(c.svg, dark ? /#d8b4fe/ : /#7e22ce/);
+        await png(c.svg, `clock-wind-storm-${dark ? 'dark' : 'light'}`);
+    }
+    // Seam at 9.00 − 15° = 255°: wind from 255° puts the tail on it.
+    const seamRows = windy('2027-03-12T09:00:00+02:00', Array(12).fill(1), Array(12).fill(6), Array(12).fill(255));
+    const onSeam = clockSvg({ hours: seamRows, base: 1, now: seamRows[0].epochtime - 900, lat: 61.5, lon: 23.76, dark: false });
+    assert.equal(onSeam.seamR, 118);
+    await png(onSeam.svg, 'clock-wind-seam');
+    const calmRows = windy('2027-01-20T18:00:00+02:00', Array(12).fill(-20), Array(12).fill(1), Array.from({ length: 12 }, (_, i) => i * 70 % 360));
+    const calm = clockSvg({ hours: calmRows, base: -20, now: calmRows[0].epochtime - 900, lat: 62.89, lon: 27.68, dark: false });
+    assert.ok(calm.wind.calm);
+    assert.match(calm.svg, /r="40" fill="none"/);
+    assert.doesNotMatch(calm.svg, /<rect [^>]*rx="12"/);
+    await png(calm.svg, 'clock-wind-calm');
+});
 
 await test('svg-render draws the clock like librsvg', async () => {
     const hours = steps(SCENARIOS[0].iso, SCENARIOS[0].temps);

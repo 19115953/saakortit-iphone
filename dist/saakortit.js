@@ -1,7 +1,7 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: cloud-sun;
-// saakortit 0.2.0: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
+// saakortit 0.3.0: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
 // Built from fmi-weather-app 0.3.2. https://github.com/19115953/saakortit-iphone
 // SVG renderer and glyph outlines from vartit-iphone; Liberation Sans, SIL Open Font License 1.1 (fonts/OFL.txt).
 
@@ -997,6 +997,10 @@ var saakortit = (() => {
   var R_SEAM_TEXT = 114;
   var BAR_HALF = 10;
   var SUBARCS = 96;
+  var WIND_MIN = 2;
+  var R_WIND_HEAD = 61;
+  var R_BUBBLE = 64;
+  var R_CALM = 40;
   var VIEWBOX = { x: 0.4, y: 0.4, size: 299.2 };
   var TZ2 = "Europe/Helsinki";
   var hm = new Intl.DateTimeFormat("fi-FI", { timeZone: TZ2, hour: "numeric", minute: "numeric", hourCycle: "h23" });
@@ -1057,6 +1061,38 @@ var saakortit = (() => {
   var tempColor = (t) => t <= -0.5 ? mix("#8db8f2", "#1f4fa3", (-t - 0.5) / 14) : t >= 0.5 ? mix("#f6c27a", "#d9480f", (t - 0.5) / 14) : "#aab4bf";
   var changeColor = (d) => Math.abs(d) < 0.5 ? "#c3cbd4" : d > 0 ? mix("#f6a55a", "#d9480f", (d - 0.5) / 7.5) : mix("#6f9be0", "#1f4fa3", (-d - 0.5) / 7.5);
   var tempClass = (t) => t >= 0.5 ? 1 : t <= -0.5 ? -1 : 0;
+  var windColor = (ms, dark) => ms >= 14 ? dark ? "#d8b4fe" : "#7e22ce" : ms >= 8 ? dark ? "#5eead4" : "#0f766e" : dark ? "#e7edf3" : "#13212e";
+  function windOf(rows) {
+    const ok = rows.filter((r) => r.windspeedms != null && r.winddirection != null);
+    if (ok.length < 9) return null;
+    let u = 0, v = 0, sum = 0;
+    for (const r of ok) {
+      const b = (r.winddirection + 180) * Math.PI / 180;
+      u += r.windspeedms * Math.sin(b);
+      v += r.windspeedms * Math.cos(b);
+      sum += r.windspeedms;
+    }
+    const mean = sum / ok.length, vec = Math.hypot(u, v) / ok.length, steady = mean > 0 ? vec / mean : 0;
+    const bearing = (Math.atan2(u, v) * 180 / Math.PI + 360) % 360;
+    return { bearing, from: (bearing + 180) % 360, mean, steady, strength: Math.max(0, Math.min(1, (steady - 0.3) / 0.6)), calm: mean < WIND_MIN, label: String(Math.round(mean)) };
+  }
+  var angleGap = (a, b) => {
+    const d = Math.abs(((a - b) % 360 + 360) % 360);
+    return Math.min(d, 360 - d);
+  };
+  function windMarks(w, p, dark) {
+    const ink = windColor(w.mean, dark);
+    const line = (rot, r1, col, width) => `<path d="M${C} ${C - R_CENTER}L${C} ${C - r1}" transform="rotate(${f1(rot)} ${C} ${C})" stroke="${col}" stroke-width="${width}" stroke-linecap="round" fill="none"/>`;
+    if (w.calm) {
+      return `<circle cx="${C}" cy="${C}" r="${R_CALM}" fill="none" stroke="${p.centre}" stroke-width="4.5"/><circle cx="${C}" cy="${C}" r="${R_CALM}" fill="none" stroke="${ink}" stroke-width="1.6"/>`;
+    }
+    const faded = mix(p.centre, ink, 0.5 + 0.5 * w.strength), bubbleInk = mix(p.centre, ink, Math.max(0.8, 0.5 + 0.5 * w.strength));
+    const head = `M${C} ${C - R_WIND_HEAD}L${C + 9.5} ${C - 43}L${C - 9.5} ${C - 43}Z`;
+    let s = line(w.bearing, 44, p.centre, 6.5) + `<path d="${head}" transform="rotate(${f1(w.bearing)} ${C} ${C})" fill="${p.centre}" stroke="${p.centre}" stroke-width="3.5" stroke-linejoin="round"/>` + line(w.bearing, 44, faded, 2.9) + `<path d="${head}" transform="rotate(${f1(w.bearing)} ${C} ${C})" fill="${faded}"/>` + line(w.from, 62, p.centre, 6.5) + line(w.from, 62, faded, 2.9);
+    const [bx, by] = pt(w.from, R_BUBBLE), bw = w.label.length > 1 ? 32 : 24, bh = 24;
+    s += `<rect x="${f1(bx - bw / 2)}" y="${f1(by - bh / 2)}" width="${bw}" height="${bh}" rx="${bh / 2}" fill="${p.centre}" stroke="${bubbleInk}" stroke-width="2"/><text x="${f1(bx)}" y="${f1(by + 0.5)}" dy=".35em" font-size="16" font-weight="700" text-anchor="middle" fill="${bubbleInk}">${esc(w.label)}</text>`;
+    return s;
+  }
   function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 }) {
     const rows = hours.slice(0, 12);
     if (rows.length < 12) return null;
@@ -1112,10 +1148,12 @@ var saakortit = (() => {
     s += `<circle cx="${C}" cy="${C}" r="${R_BASE}" fill="none" stroke="${p.ink}" stroke-opacity="0.5" stroke-width="1.2"/>`;
     const end = rows[11].epochtime + 1800, ep = parts(end);
     const seamText = `${formatWeekday(end)} ${ep.h}.${String(ep.m).padStart(2, "0")}`;
+    const wind = windOf(rows), tailOnSeam = !!wind && !wind.calm && angleGap(wind.from, a0) < 14;
+    const seamR = tailOnSeam ? 118 : R_SEAM_TEXT;
     s += `<path d="${wedge(a0 - SEAM_HALF, a0 + SEAM_HALF, R_CENTER, R_FACE + 1)}" fill="${p.seam}"/>`;
     {
-      const norm = (a0 % 360 + 360) % 360, [x, y] = pt(a0, R_SEAM_TEXT);
-      s += `<text x="${f1(x)}" y="${f1(y)}" dy=".35em" transform="rotate(${f1(norm > 180 ? a0 + 90 : a0 - 90)} ${f1(x)} ${f1(y)})" font-size="13" font-weight="700" text-anchor="middle" fill="${p.seamText}">${esc(seamText)}</text>`;
+      const norm = (a0 % 360 + 360) % 360, [x, y] = pt(a0, seamR);
+      s += `<text x="${f1(x)}" y="${f1(y)}" dy=".35em" transform="rotate(${f1(norm > 180 ? a0 + 90 : a0 - 90)} ${f1(x)} ${f1(y)})" font-size="${tailOnSeam ? 12 : 13}" font-weight="700" text-anchor="middle" fill="${p.seamText}">${esc(seamText)}</text>`;
     }
     const symbols = [];
     rows.forEach((r, k) => {
@@ -1165,13 +1203,14 @@ var saakortit = (() => {
       const lit = fraction >= 0.96 ? `<circle r="${R}" fill="#f1f3f6"/>` : fraction <= 0.04 ? "" : `<path d="M0 ${-R}A${R} ${R} 0 0 ${limb} 0 ${R}A${f1(Math.abs(a))} ${R} 0 0 ${term} 0 ${-R}Z" fill="#f1f3f6"/>`;
       s += `<g transform="translate(${f1(mx)} ${f1(my)}) rotate(${tilt})"><circle r="${R}" fill="#5d6680" stroke="#f1f3f6" stroke-opacity="0.5" stroke-width="0.8"/>${lit}</g>` + weekday(10);
     }
+    if (wind) s += windMarks(wind, p, dark);
     s += `<circle cx="${C}" cy="${C}" r="${R_CENTER}" fill="${p.centre}"/>`;
     s += `<text x="${C}" y="${C - 3}" dy=".35em" font-size="19" font-weight="700" text-anchor="middle" fill="${p.ink}">${esc(plain(base, centreDecimals))}</text>`;
     s += `<text x="${C}" y="${C + 15}" dy=".35em" font-size="10" text-anchor="middle" fill="${p.muted}">nyt</text>`;
     const an = clockAngle(now), [px, py] = pt(an, 137), [lx, ly] = pt(an - 4.2, 148.5), [rx, ry] = pt(an + 4.2, 148.5);
     s += `<path d="M${f1(px)} ${f1(py)}L${f1(lx)} ${f1(ly)}L${f1(rx)} ${f1(ry)}Z" fill="${p.ink}" stroke="${p.bg}" stroke-width="2" stroke-linejoin="round"/>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEWBOX.x} ${VIEWBOX.y} ${VIEWBOX.size} ${VIEWBOX.size}">${s}</svg>`;
-    return { svg, symbols, seamText, mark };
+    return { svg, symbols, seamText, mark, wind, seamR };
   }
 
   // src/fmi.js
@@ -1192,7 +1231,7 @@ var saakortit = (() => {
   async function getJson(params) {
     const req = new Request(`${BASE}?${query(params)}`);
     req.timeoutInterval = 15;
-    req.headers = { "User-Agent": `saakortit-iphone/${"0.2.0"} (claude_koodari@pm.me)` };
+    req.headers = { "User-Agent": `saakortit-iphone/${"0.3.0"} (claude_koodari@pm.me)` };
     const body = await req.loadString();
     const status = req.response?.statusCode ?? 0;
     if (status < 200 || status > 299) throw new FmiError(status, body.trim().slice(0, 200) || `FMI HTTP ${status}`);
