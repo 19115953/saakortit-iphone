@@ -1,6 +1,6 @@
 // Sääkortit for iPhone (Scriptable): one place per widget, shown as the 12-hour weather clock.
 // The place comes from the widget's Parameter field (e.g. "Joensuu", "Levi,Kittilä"); empty = the
-// phone's location. Layouts per size:
+// default place (Lehmo, Kontiolahti); "sijainti" = the phone's location. Layouts per size:
 //   small:  the clock only
 //   medium: clock on the left; place, temperature, details and 3 days on the right
 //   large:  header (place, symbol, temperature, details), the clock, and 4 days under it
@@ -15,6 +15,8 @@ import * as fmi from './fmi.js';
 
 const ICON_BASE = 'https://raw.githubusercontent.com/19115953/saakortit-iphone/main/icons';
 const SITE = 'https://saa.vartit.fi';
+export const DEFAULT_PLACE = 'Lehmo,Kontiolahti';
+const LOCATION_WORDS = new Set(['sijainti', 'oma sijainti', 'location']);
 const ARROWS = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];   // where the wind blows TO
 const sector = (deg) => Math.round((((deg % 360) + 360) % 360) / 45) % 8;
 
@@ -244,17 +246,18 @@ export async function drawWidget(m, family, size, { dark, nowSec, scale = 3, ico
 
 // ----------------------------------------------------------------- main ----
 
-/** Place from the widget parameter, or the phone's location (rounded to ~1 km). */
+/** Place from the widget parameter; empty = DEFAULT_PLACE; "sijainti" = the phone's location (~1 km). */
 async function resolvePlace(parameter, nowMs) {
     const p = (parameter ?? '').trim();
-    if (p) return fmi.findPlace(p, nowMs);
+    if (!p) return fmi.findPlace(DEFAULT_PLACE, nowMs);
+    if (!LOCATION_WORDS.has(p.toLowerCase())) return fmi.findPlace(p, nowMs);
     try {
         Location.setAccuracyToKilometer();
         const loc = await Location.current();
         return fmi.placeName(Math.round(loc.latitude * 100) / 100, Math.round(loc.longitude * 100) / 100, nowMs);
     } catch (e) {
         console.error(`saakortit: location: ${e}`);
-        return fmi.findPlace('Helsinki', nowMs);
+        return fmi.findPlace(DEFAULT_PLACE, nowMs);
     }
 }
 

@@ -24,7 +24,7 @@ const fixture = (f) => JSON.parse(readFileSync(join(here, 'fixtures', f), 'utf8'
 const fixtures = {
     forecast: fixture('forecast-tampere.json'),
     observations: fixture('obs-tampere.json'),
-    places: { tampere: [{ name: 'Tampere', region: 'Suomi', lat: 61.49911, lon: 23.78712 }] },
+    places: { tampere: [{ name: 'Tampere', region: 'Suomi', lat: 61.49911, lon: 23.78712 }], 'lehmo,kontiolahti': [{ name: 'Lehmo', region: 'Kontiolahti', lat: 62.66667, lon: 29.8 }] },
 };
 const code = readFileSync(join(here, '../dist/saakortit.js'), 'utf8').replace(/^\/\/.*\n/gm, '');
 const iconsDir = join(here, '../icons');
@@ -59,8 +59,16 @@ for (const family of ['small', 'medium', 'large']) {
     }
 }
 
-await test('empty parameter uses the phone location', async () => {
+await test('empty parameter shows the default place (Lehmo, Kontiolahti)', async () => {
     const sc = createScriptable({ fixtures, iconsDir, family: 'large', nowIso, parameter: '' });
+    const out = await sc.run(code);
+    assert.ok(!out.located);
+    assert.ok(out.requests.some((u) => u.includes('place=Lehmo%2CKontiolahti')));
+    assert.ok(out.texts.includes('Lehmo'));
+});
+
+await test('"sijainti" uses the phone location', async () => {
+    const sc = createScriptable({ fixtures, iconsDir, family: 'large', nowIso, parameter: 'sijainti' });
     const out = await sc.run(code);
     assert.ok(out.located);
     assert.ok(out.texts.includes('Tampereen keskusta'));

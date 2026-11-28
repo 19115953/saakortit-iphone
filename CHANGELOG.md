@@ -1,5 +1,13 @@
 # Muutokset / Changelog
 
+## 0.2.0 – 2026-11-28
+
+- **Oletuspaikka on Lehmo (Kontiolahti):** kun widgetin Parameter-kenttä on tyhjä, widget näyttää
+  Lehmon sään. Puhelimen sijainnin saa kirjoittamalla Parameter-kenttään `sijainti`.
+
+*Default place is Lehmo (Kontiolahti) when the Parameter field is empty; `sijainti` uses the phone's
+location.*
+
 ## 0.1.1 – 2026-11-28
 
 - Sivuston uusi osoite on **saa.vartit.fi**: widgetin napautus avaa sen.

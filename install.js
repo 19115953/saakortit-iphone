@@ -15,6 +15,6 @@ fm.writeString(fm.joinPath(fm.documentsDirectory(), 'Sääkortit.js'), code);
 const version = (code.match(/saakortit (\d+\.\d+\.\d+)/) || [])[1] || '?';
 const a = new Alert();
 a.title = `Sääkortit ${version} asennettu`;
-a.message = 'Lisää nyt widget: paina kotivalikkoa pitkään → Muokkaa → Lisää widget → Scriptable (keskikokoinen tai suuri). Paina sitten widgetiä pitkään → Muokkaa widgetiä → Script: Sääkortit, ja kirjoita Parameter-kenttään paikka (esim. Joensuu). Tyhjä = puhelimen sijainti.';
+a.message = 'Lisää nyt widget: paina kotivalikkoa pitkään → Muokkaa → Lisää widget → Scriptable (keskikokoinen tai suuri). Paina sitten widgetiä pitkään → Muokkaa widgetiä → Script: Sääkortit, ja kirjoita halutessasi Parameter-kenttään paikka (esim. Joensuu). Tyhjä = Lehmo (Kontiolahti), sijainti = puhelimen sijainti.';
 a.addAction('OK');
 await a.present();

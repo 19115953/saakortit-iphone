@@ -18,8 +18,8 @@ joten App Storea, Macia tai Applen kehittäjätiliä ei tarvita.
 1. Asenna ilmainen **[Scriptable](https://apps.apple.com/app/scriptable/id1405459188)** App Storesta.
 2. Avaa Scriptable → **+** oikeassa yläkulmassa → liitä [alla oleva asennuskoodi](#asennus) → **▶**.
 3. Kotivalikossa: paina pitkään → **Muokkaa** → **Lisää widget** → **Scriptable** → **suuri** koko.
-4. Paina widgettiä pitkään → **Muokkaa widgetiä** → *Script*: **Sääkortit**, *Parameter*: paikka,
-   esim. `Joensuu` (tyhjä = puhelimen sijainti).
+4. Paina widgettiä pitkään → **Muokkaa widgetiä** → *Script*: **Sääkortit**. *Parameter* tyhjä =
+   **Lehmo (Kontiolahti)**; muun paikan saa kirjoittamalla sen nimen, esim. `Joensuu`.
 
 Valmis. Tarkemmat ohjeet ja kuvat alempana.
 
@@ -71,7 +71,7 @@ läpinäkyvä tausta). iPhonessa tausta on aina vaalea tai tumma.*
    const version = (code.match(/saakortit (\d+\.\d+\.\d+)/) || [])[1] || '?';
    const a = new Alert();
    a.title = `Sääkortit ${version} asennettu`;
-   a.message = 'Lisää nyt widget: paina kotivalikkoa pitkään → Muokkaa → Lisää widget → Scriptable (keskikokoinen tai suuri). Paina sitten widgetiä pitkään → Muokkaa widgetiä → Script: Sääkortit, ja kirjoita Parameter-kenttään paikka (esim. Joensuu). Tyhjä = puhelimen sijainti.';
+   a.message = 'Lisää nyt widget: paina kotivalikkoa pitkään → Muokkaa → Lisää widget → Scriptable (keskikokoinen tai suuri). Paina sitten widgetiä pitkään → Muokkaa widgetiä → Script: Sääkortit, ja kirjoita halutessasi Parameter-kenttään paikka (esim. Joensuu). Tyhjä = Lehmo (Kontiolahti), sijainti = puhelimen sijainti.';
    a.addAction('OK');
    await a.present();
    ```
@@ -82,7 +82,8 @@ läpinäkyvä tausta). iPhonessa tausta on aina vaalea tai tumma.*
    koko (suuri on lähimpänä Android-widgettiä) → **Lisää widget**.
 5. Paina lisättyä widgetiä pitkään → **Muokkaa widgetiä**:
    - **Script:** valitse **Sääkortit**.
-   - **Parameter:** kirjoita paikka, esim. `Joensuu` tai `Levi,Kittilä`. Tyhjä = puhelimen sijainti
+   - **Parameter:** jätä tyhjäksi, niin widget näyttää **Lehmon (Kontiolahti)** sään. Muun paikan saa
+     kirjoittamalla sen nimen, esim. `Joensuu` tai `Levi,Kittilä`. `sijainti` = puhelimen sijainti
      (Scriptable kysyy luvan; sijainti pyöristetään noin 1 km:iin).
 
 Samaa skriptiä voi käyttää useassa widgetissä eri paikoilla. Widgetin napauttaminen avaa saman
@@ -109,8 +110,8 @@ versiolla; widgetit jatkavat sellaisenaan.
   kerran (▶). Ensimmäisellä kerralla se lataa sääsymbolit, ja sen jälkeen widget päivittyy itsestään.
 - **"Paikkaa ei löytynyt":** tarkista Parameter-kentän kirjoitusasu. Ääkköset toimivat
   (`Kilpisjärvi`). Saman nimisiä paikkoja voi tarkentaa kunnalla: `Levi,Kittilä`.
-- **Sijainti ei toimi (Parameter tyhjä):** salli Scriptablelle sijainti (*Asetukset → Scriptable →
-  Sijainti → Kun appia käytetään* tai *Aina*). Ilman lupaa widget näyttää Helsingin.
+- **Sijainti ei toimi (Parameter `sijainti`):** salli Scriptablelle sijainti (*Asetukset → Scriptable →
+  Sijainti → Kun appia käytetään* tai *Aina*). Ilman lupaa widget näyttää Lehmon.
 - **Kellonaika näyttää vanhaa:** iPhone päivittää widgettejä omaan tahtiinsa. Scriptablen avaaminen
   päivittää heti.
 - **Päivitys uuteen versioon:** aja asennuskoodi uudelleen (Scriptablessa skripti, johon liitit sen).
@@ -119,7 +120,7 @@ versiolla; widgetit jatkavat sellaisenaan.
 
 - Widget hakee säätiedot vain Ilmatieteen laitoksen avoimesta rajapinnasta (`opendata.fmi.fi`) ja
   sääsymbolit tästä reposta (`raw.githubusercontent.com`). Kysely sisältää paikan koordinaatit, ei muuta.
-- Sijaintia käytetään vain, jos Parameter-kenttä on tyhjä.
+- Sijaintia käytetään vain, jos Parameter-kentässä lukee `sijainti`.
 - Ei mainoksia, ei analytiikkaa, ei kirjautumista.
 
 ## Lähteet ja lisenssit
@@ -153,5 +154,6 @@ Data: **Finnish Meteorological Institute open data** (CC BY 4.0). **Not an FMI a
 
 - Runs in the free **Scriptable** app: create a new script, paste [install.js](install.js), run it,
   then add a Scriptable widget (large recommended) and pick the script **Sääkortit**.
-- **Parameter:** a place name (e.g. `Joensuu`, `Levi,Kittilä`); empty = the phone's location.
+- **Parameter:** a place name (e.g. `Joensuu`, `Levi,Kittilä`); empty = Lehmo (Kontiolahti);
+  `sijainti` = the phone's location.
 - iOS decides when widgets refresh (typically every 15–30 min). iOS widgets can't be transparent.

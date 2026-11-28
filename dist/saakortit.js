@@ -1,7 +1,7 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: cloud-sun;
-// saakortit 0.1.1: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
+// saakortit 0.2.0: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
 // Built from fmi-weather-app 0.3.2. https://github.com/19115953/saakortit-iphone
 // SVG renderer and glyph outlines from vartit-iphone; Liberation Sans, SIL Open Font License 1.1 (fonts/OFL.txt).
 
@@ -27,6 +27,7 @@ var saakortit = (() => {
   // src/widget.js
   var widget_exports = {};
   __export(widget_exports, {
+    DEFAULT_PLACE: () => DEFAULT_PLACE,
     drawWidget: () => drawWidget,
     layoutFor: () => layoutFor,
     loadIcon: () => loadIcon,
@@ -1191,7 +1192,7 @@ var saakortit = (() => {
   async function getJson(params) {
     const req = new Request(`${BASE}?${query(params)}`);
     req.timeoutInterval = 15;
-    req.headers = { "User-Agent": `saakortit-iphone/${"0.1.1"} (claude_koodari@pm.me)` };
+    req.headers = { "User-Agent": `saakortit-iphone/${"0.2.0"} (claude_koodari@pm.me)` };
     const body = await req.loadString();
     const status = req.response?.statusCode ?? 0;
     if (status < 200 || status > 299) throw new FmiError(status, body.trim().slice(0, 200) || `FMI HTTP ${status}`);
@@ -1249,6 +1250,8 @@ var saakortit = (() => {
   // src/widget.js
   var ICON_BASE = "https://raw.githubusercontent.com/19115953/saakortit-iphone/main/icons";
   var SITE = "https://saa.vartit.fi";
+  var DEFAULT_PLACE = "Lehmo,Kontiolahti";
+  var LOCATION_WORDS = /* @__PURE__ */ new Set(["sijainti", "oma sijainti", "location"]);
   var ARROWS = ["\u2193", "\u2199", "\u2190", "\u2196", "\u2191", "\u2197", "\u2192", "\u2198"];
   var sector = (deg) => Math.round((deg % 360 + 360) % 360 / 45) % 8;
   var SIZES = {
@@ -1442,14 +1445,15 @@ var saakortit = (() => {
   }
   async function resolvePlace(parameter, nowMs) {
     const p = (parameter ?? "").trim();
-    if (p) return findPlace(p, nowMs);
+    if (!p) return findPlace(DEFAULT_PLACE, nowMs);
+    if (!LOCATION_WORDS.has(p.toLowerCase())) return findPlace(p, nowMs);
     try {
       Location.setAccuracyToKilometer();
       const loc = await Location.current();
       return placeName(Math.round(loc.latitude * 100) / 100, Math.round(loc.longitude * 100) / 100, nowMs);
     } catch (e) {
       console.error(`saakortit: location: ${e}`);
-      return findPlace("Helsinki", nowMs);
+      return findPlace(DEFAULT_PLACE, nowMs);
     }
   }
   function message(widget, title, sub, dark) {
