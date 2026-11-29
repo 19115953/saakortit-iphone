@@ -187,10 +187,10 @@ export function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 
         }
     });
 
-    // Sun or moon at 12 o'clock (noon or midnight ahead; the opposite one if it is the current hour).
+    // Sun or moon at 12 o'clock (noon or midnight ahead; the opposite one once it has passed).
     let twelve = rows.find((r) => { const { h, m } = parts(r.epochtime); return h % 12 === 0 && m === 0; }) || rows[0];
     let twelveT = twelve.epochtime;
-    if (twelve === rows[0]) twelveT += 12 * 3600;
+    if (twelve === rows[0] && now >= twelve.epochtime) twelveT += 12 * 3600;   // only once it has passed
     const th = parts(twelveT).h, alt = sunAltitude(lat, lon, twelveT * 1000);
     const nowA = ((clockAngle(now) + 180) % 360) - 180;
     const markA = Math.abs(nowA) < 12 ? (nowA >= 0 ? nowA - 13 : nowA + 13) : 0;

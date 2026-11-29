@@ -1,7 +1,7 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: cloud-sun;
-// saakortit 0.3.0: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
+// saakortit 0.3.1: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
 // Built from fmi-weather-app 0.3.2. https://github.com/19115953/saakortit-iphone
 // SVG renderer and glyph outlines from vartit-iphone; Liberation Sans, SIL Open Font License 1.1 (fonts/OFL.txt).
 
@@ -1174,7 +1174,7 @@ var saakortit = (() => {
       return h % 12 === 0 && m === 0;
     }) || rows[0];
     let twelveT = twelve.epochtime;
-    if (twelve === rows[0]) twelveT += 12 * 3600;
+    if (twelve === rows[0] && now >= twelve.epochtime) twelveT += 12 * 3600;
     const th = parts(twelveT).h, alt = sunAltitude(lat, lon, twelveT * 1e3);
     const nowA = (clockAngle(now) + 180) % 360 - 180;
     const markA = Math.abs(nowA) < 12 ? nowA >= 0 ? nowA - 13 : nowA + 13 : 0;
@@ -1231,7 +1231,7 @@ var saakortit = (() => {
   async function getJson(params) {
     const req = new Request(`${BASE}?${query(params)}`);
     req.timeoutInterval = 15;
-    req.headers = { "User-Agent": `saakortit-iphone/${"0.3.0"} (claude_koodari@pm.me)` };
+    req.headers = { "User-Agent": `saakortit-iphone/${"0.3.1"} (claude_koodari@pm.me)` };
     const body = await req.loadString();
     const status = req.response?.statusCode ?? 0;
     if (status < 200 || status > 299) throw new FmiError(status, body.trim().slice(0, 200) || `FMI HTTP ${status}`);

@@ -165,6 +165,14 @@ await test('wind on the clock: storm bubble, tail on the seam, calm ring', async
     await png(calm.svg, 'clock-wind-calm');
 });
 
+await test('noon ahead shows the sun, not tomorrow\'s moon (Sunday 11.36)', async () => {
+    const rows = steps('2026-11-29T12:00:00+02:00', Array(12).fill(1));
+    const before = clockSvg({ hours: rows, base: 1, now: Date.parse('2026-11-29T11:36:00+02:00') / 1000, lat: 62.67, lon: 29.8, dark: false });
+    assert.match(before.mark, /^sun/);
+    const after = clockSvg({ hours: rows, base: 1, now: Date.parse('2026-11-29T12:10:00+02:00') / 1000, lat: 62.67, lon: 29.8, dark: false });
+    assert.equal(after.mark, 'moon');
+});
+
 await test('svg-render draws the clock like librsvg', async () => {
     const hours = steps(SCENARIOS[0].iso, SCENARIOS[0].temps);
     const { svg } = clockSvg({ hours, base: -35, now: hours[0].epochtime - 900, lat: 67.42, lon: 26.58, dark: false });

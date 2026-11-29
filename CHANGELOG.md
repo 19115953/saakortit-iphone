@@ -1,5 +1,14 @@
 # Muutokset / Changelog
 
+## 0.3.1 – 2026-11-29
+
+- **Korjaus:** juuri ennen keskipäivää (esim. su klo 11.36) kellon klo 12:n kohdalla näkyi
+  seuraavan yön kuu ja huomisen päivän nimi. Nyt siinä on tämän päivän aurinko; kuu vaihtuu
+  vasta, kun keskipäivä on ohitettu. Sama keskiyön kohdalla.
+
+*Fix: just before noon the 12 o'clock mark showed the next midnight's moon and tomorrow's name;
+it now shows today's sun and switches only once noon has passed (same for midnight).*
+
 ## 0.3.0 – 2026-11-28
 
 - **Tuuli sääkelloon:** keskikiekon ympärillä tuulinuoli, jonka varsi kulkee kiekon alla. Kärki
