@@ -2,7 +2,7 @@
   "name": "saakortit-iphone",
   "private": true,
   "type": "module",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "scripts": {
     "icons": "node tools/make-icons.mjs",
     "build": "node build.mjs",

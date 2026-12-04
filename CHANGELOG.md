@@ -1,5 +1,15 @@
 # Muutokset / Changelog
 
+## 0.3.2 – 2026-12-04
+
+- **Korjaus:** kellon sauma (kapea tyhjä sektori, jossa on 12 tunnin loppuaika) oli tasatunnin
+  jälkeen nuolen *edellä*, esim. klo 18.10 kohdassa 6.30. FMI:n ennuste alkoi vasta seuraavasta
+  tasatunnista. Nyt ennuste haetaan kuluvasta tunnista alkaen, ja sauma on aina nuolen takana.
+
+*Fix: after the full hour the clock's seam (the narrow empty sector with the end time) sat ahead
+of the now arrow, e.g. at 6.30 at 18.10, because FMI's forecast started from the next hour. The
+forecast is now fetched from the current hour and the seam is always behind the arrow.*
+
 ## 0.3.1 – 2026-11-29
 
 - **Korjaus:** juuri ennen keskipäivää (esim. su klo 11.36) kellon klo 12:n kohdalla näkyi

@@ -8,9 +8,9 @@
 // own text drawing, weather symbols as PNGs (downloaded once from this repo and cached).
 /* global config, args, Script, ListWidget, DrawContext, Path, Point, Size, Rect, Color, Font, Request, FileManager, Device, Location, VERSION */
 
-import { latestObservation, currentForecast, nextHours, dailySummary, formatTemp, formatNumber, compass, formatHM, formatWeekday, formatDayMonth } from '@web/weather.js';
+import { latestObservation, currentForecast, dailySummary, formatTemp, formatNumber, compass, formatHM, formatWeekday, formatDayMonth } from '@web/weather.js';
 import { renderSvg } from './svg-render.js';
-import { clockSvg, VIEWBOX } from './clock-svg.js';
+import { clockSvg, clockHours, VIEWBOX } from './clock-svg.js';
 import * as fmi from './fmi.js';
 
 const ICON_BASE = 'https://raw.githubusercontent.com/19115953/saakortit-iphone/main/icons';
@@ -104,7 +104,7 @@ export function widgetModel({ place, forecast, observations, nowSec }) {
         description: step?.smartsymboltext ?? '',
         details,
         source: fromObs ? `Havainto ${formatHM(obs.time)} · ${obs.station}` : 'Ennuste',
-        hours: nextHours(forecast, nowSec, 12),
+        hours: clockHours(forecast, nowSec),
         days: dailySummary(forecast, nowSec, 6).filter((d) => !d.isToday),
     };
 }

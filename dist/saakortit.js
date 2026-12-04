@@ -1,7 +1,7 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: cloud-sun;
-// saakortit 0.3.1: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
+// saakortit 0.3.2: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
 // Built from fmi-weather-app 0.3.2. https://github.com/19115953/saakortit-iphone
 // SVG renderer and glyph outlines from vartit-iphone; Liberation Sans, SIL Open Font License 1.1 (fonts/OFL.txt).
 
@@ -104,11 +104,6 @@ var saakortit = (() => {
       if (Math.abs(f.epochtime - nowSec) < Math.abs(best.epochtime - nowSec)) best = f;
     }
     return best;
-  }
-  function nextHours(forecast2, nowSec, count = 12) {
-    if (!forecast2?.length) return [];
-    const from = nowSec - 30 * 60;
-    return forecast2.filter((f) => f.epochtime >= from).slice(0, count);
   }
   var SLOT_HOURS = [["y\xF6", 3], ["aamu", 9], ["p\xE4iv\xE4", 15], ["ilta", 21]];
   function dailySummary(forecast2, nowSec, days = 10) {
@@ -1093,6 +1088,14 @@ var saakortit = (() => {
     s += `<rect x="${f1(bx - bw / 2)}" y="${f1(by - bh / 2)}" width="${bw}" height="${bh}" rx="${bh / 2}" fill="${p.centre}" stroke="${bubbleInk}" stroke-width="2"/><text x="${f1(bx)}" y="${f1(by + 0.5)}" dy=".35em" font-size="16" font-weight="700" text-anchor="middle" fill="${bubbleInk}">${esc(w.label)}</text>`;
     return s;
   }
+  function clockHours(forecast2, now) {
+    let i = -1;
+    forecast2.forEach((h, k) => {
+      if (h.epochtime <= now + FIRST_HOUR_LEAD) i = k;
+    });
+    return (i < 0 ? forecast2 : forecast2.slice(i)).slice(0, 12);
+  }
+  var FIRST_HOUR_LEAD = 15 * 60;
   function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 }) {
     const rows = hours.slice(0, 12);
     if (rows.length < 12) return null;
@@ -1231,7 +1234,7 @@ var saakortit = (() => {
   async function getJson(params) {
     const req = new Request(`${BASE}?${query(params)}`);
     req.timeoutInterval = 15;
-    req.headers = { "User-Agent": `saakortit-iphone/${"0.3.1"} (claude_koodari@pm.me)` };
+    req.headers = { "User-Agent": `saakortit-iphone/${"0.3.2"} (claude_koodari@pm.me)` };
     const body = await req.loadString();
     const status = req.response?.statusCode ?? 0;
     if (status < 200 || status > 299) throw new FmiError(status, body.trim().slice(0, 200) || `FMI HTTP ${status}`);
@@ -1254,7 +1257,7 @@ var saakortit = (() => {
       throw e;
     }
   }
-  var forecast = (lat, lon, nowMs) => cached(`fc-${ll(lat, lon)}`, FORECAST_TTL_MS, nowMs, () => getJson({ latlon: ll(lat, lon), param: FORECAST_PARAMS, timestep: "60", endtime: "data", precision: "double" }));
+  var forecast = (lat, lon, nowMs) => cached(`fc-${ll(lat, lon)}`, FORECAST_TTL_MS, nowMs, () => getJson({ latlon: ll(lat, lon), param: FORECAST_PARAMS, timestep: "60", starttime: "-1h", endtime: "data", precision: "double" }));
   var observations = (lat, lon, nowMs) => cached(`obs-${ll(lat, lon)}`, OBS_TTL_MS, nowMs, async () => {
     try {
       return await getJson({
@@ -1362,7 +1365,7 @@ var saakortit = (() => {
       description: step?.smartsymboltext ?? "",
       details,
       source: fromObs ? `Havainto ${formatHM(obs.time)} \xB7 ${obs.station}` : "Ennuste",
-      hours: nextHours(forecast2, nowSec, 12),
+      hours: clockHours(forecast2, nowSec),
       days: dailySummary(forecast2, nowSec, 6).filter((d) => !d.isToday)
     };
   }

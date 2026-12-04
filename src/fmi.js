@@ -55,7 +55,7 @@ export async function cached(key, ttlMs, nowMs, load) {
 // ---------------------------------------------------------------- calls ----
 
 export const forecast = (lat, lon, nowMs) => cached(`fc-${ll(lat, lon)}`, FORECAST_TTL_MS, nowMs, () =>
-    getJson({ latlon: ll(lat, lon), param: FORECAST_PARAMS, timestep: '60', endtime: 'data', precision: 'double' }));
+    getJson({ latlon: ll(lat, lon), param: FORECAST_PARAMS, timestep: '60', starttime: '-1h', endtime: 'data', precision: 'double' }));
 
 /** Observations near the point; [] when no station is near (FMI answers 400 then). */
 export const observations = (lat, lon, nowMs) => cached(`obs-${ll(lat, lon)}`, OBS_TTL_MS, nowMs, async () => {

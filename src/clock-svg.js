@@ -95,8 +95,25 @@ function windMarks(w, p, dark) {
 }
 
 /**
+ * The clock's 12 hours. The seam sits half an hour before the first one, so the first is the
+ * latest hour whose seam (SEAM_HALF = 11 min wide each way) still ends at least 4 min before now:
+ * the seam is always behind the now arrow, never after it. From hh:45 on that is the next hour,
+ * before it the current one (FMI is asked for the current hour too, starttime -1h).
+ * @param {object[]} forecast  FMI forecast steps, oldest first
+ * @param {number} now         epoch seconds
+ */
+export function clockHours(forecast, now) {
+    let i = -1;
+    forecast.forEach((h, k) => { if (h.epochtime <= now + FIRST_HOUR_LEAD) i = k; });
+    return (i < 0 ? forecast : forecast.slice(i)).slice(0, 12);
+}
+
+/** 30 min − 11 min (half the seam) − 4 min margin for the arrow. */
+export const FIRST_HOUR_LEAD = 15 * 60;
+
+/**
  * @param {object} o
- * @param {object[]} o.hours  the next 12 FMI forecast steps (weather.js nextHours)
+ * @param {object[]} o.hours  the clock's 12 FMI forecast steps (clockHours)
  * @param {number} o.base     current temperature (the header's value; bars compare against it)
  * @param {number} o.now      epoch seconds
  * @param {number} o.lat

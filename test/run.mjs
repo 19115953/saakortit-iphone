@@ -99,7 +99,7 @@ await test('FMI answers are cached; stale cache is used offline; no cache offlin
 const bundle = await build({ ...buildOptions(), entryPoints: [join(here, '../src/clock-svg.js')], format: 'esm', write: false });
 const modPath = join(outDir, 'clock-svg.mjs');
 (await import('node:fs')).writeFileSync(modPath, bundle.outputFiles[0].text);
-const { clockSvg, windOf } = await import(pathToFileURL(modPath).href);
+const { clockSvg, clockHours, windOf } = await import(pathToFileURL(modPath).href);
 const rendererBundle = await build({ ...buildOptions(), entryPoints: [join(here, '../src/svg-render.js')], format: 'esm', write: false });
 const rPath = join(outDir, 'svg-render.mjs');
 (await import('node:fs')).writeFileSync(rPath, rendererBundle.outputFiles[0].text);
@@ -192,6 +192,21 @@ await test('svg-render draws the clock like librsvg', async () => {
     await png(ours, 'renderer-ours', '#ffffff');
     await png(svg, 'renderer-librsvg', '#ffffff');
     assert.ok(pct < 2, `${pct.toFixed(2)} % of pixels differ`);   // glyph outlines vs librsvg's own font
+});
+
+await test('seam is always behind the now arrow (every minute over two hours)', async () => {
+    // FMI from the current hour on (starttime -1h). The seam sits 30 min before the first hour and
+    // reaches 11 min (5.5°) each way: its end must be 4…64 min before now.
+    const fc = steps('2026-12-04T17:00:00+02:00', Array(30).fill(1));
+    const t0 = Date.parse('2026-12-04T18:00:00+02:00') / 1000;
+    for (let min = 0; min < 120; min++) {
+        const now = t0 + min * 60;
+        const rows = clockHours(fc, now);
+        assert.equal(rows.length, 12);
+        const behind = (now - (rows[0].epochtime - 1800 + 660)) / 60;
+        assert.ok(behind >= 4 && behind < 64, `min ${min}: seam end ${behind} min behind`);
+        assert.ok(clockSvg({ hours: rows, base: 1, now, lat: 60.17, lon: 24.94, dark: false }));
+    }
 });
 
 console.log(`\n${passed} tests passed`);
