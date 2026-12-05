@@ -103,6 +103,7 @@ export const createScriptable = ({ fixtures, iconsDir, family, nowIso, parameter
         readImage: (p) => files.get(p).image,
         writeImage: (p, image) => files.set(p, { image, mtime: Date.parse(nowIso) }),
         modificationDate: (p) => new Date(files.get(p).mtime),
+        remove: (p) => files.delete(p),
     };
     const FileManager = { local: () => fm, iCloud: () => fm };
 

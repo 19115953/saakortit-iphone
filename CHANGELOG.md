@@ -1,5 +1,17 @@
 # Muutokset / Changelog
 
+## 0.4.0 – 2026-12-05
+
+- Kun Ilmatieteen laitokseen ei ole saatu yhteyttä 5 minuuttiin, lämpötilan paikalla on **?**,
+  ja tuulinuoli sekä tuntuu-lämpötila jäävät pois. Kellon nuoli on edelleen oikeassa ajassa
+  aina, kun iOS ajaa widgetin. Ilman yhteyttä widget pyytää iOS:ää ajamaan sen uudelleen jo
+  5 minuutin päästä, ja tiedot haetaan heti, kun verkko palaa.
+
+*After 5 minutes without a connection to FMI the temperature is shown as "?", and the wind arrow
+and feels-like temperature are hidden. The now arrow is right whenever iOS runs the widget;
+while offline the widget asks iOS for a rerun in 5 minutes, and data is fetched as soon as the
+network is back.*
+
 ## 0.3.2 – 2026-12-04
 
 - **Korjaus:** kellon sauma (kapea tyhjä sektori, jossa on 12 tunnin loppuaika) oli tasatunnin

@@ -120,9 +120,10 @@ export const FIRST_HOUR_LEAD = 15 * 60;
  * @param {number} o.lon
  * @param {boolean} o.dark
  * @param {number} [o.centreDecimals=1]  same precision as the header
+ * @param {boolean} [o.offline=false]    FMI unreachable for 5 min or more: "?" in the centre, no wind
  * @returns {{svg: string, symbols: {code: number, white: boolean, x: number, y: number, size: number}[], seamText: string, mark: string, wind: object|null, seamR: number}|null}
  */
-export function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 }) {
+export function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1, offline = false }) {
     const rows = hours.slice(0, 12);
     if (rows.length < 12) return null;
     const p = dark ? PALETTE.dark : PALETTE.light;
@@ -179,7 +180,7 @@ export function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 
     const end = rows[11].epochtime + 1800, ep = parts(end);
     const seamText = `${formatWeekday(end)} ${ep.h}.${String(ep.m).padStart(2, '0')}`;
     // The wind's tail + bubble on the seam: the end time moves out a little and gets smaller.
-    const wind = windOf(rows), tailOnSeam = !!wind && !wind.calm && angleGap(wind.from, a0) < 14;
+    const wind = offline ? null : windOf(rows), tailOnSeam = !!wind && !wind.calm && angleGap(wind.from, a0) < 14;
     const seamR = tailOnSeam ? 118 : R_SEAM_TEXT;
     s += `<path d="${wedge(a0 - SEAM_HALF, a0 + SEAM_HALF, R_CENTER, R_FACE + 1)}" fill="${p.seam}"/>`;
     {
@@ -246,7 +247,7 @@ export function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 
     // Wind under the centre disc (the disc hides the shaft), then the centre: the current temperature.
     if (wind) s += windMarks(wind, p, dark);
     s += `<circle cx="${C}" cy="${C}" r="${R_CENTER}" fill="${p.centre}"/>`;
-    s += `<text x="${C}" y="${C - 3}" dy=".35em" font-size="19" font-weight="700" text-anchor="middle" fill="${p.ink}">${esc(plain(base, centreDecimals))}</text>`;
+    s += `<text x="${C}" y="${C - 3}" dy=".35em" font-size="19" font-weight="700" text-anchor="middle" fill="${p.ink}">${offline ? '?' : esc(plain(base, centreDecimals))}</text>`;
     s += `<text x="${C}" y="${C + 15}" dy=".35em" font-size="10" text-anchor="middle" fill="${p.muted}">nyt</text>`;
     const an = clockAngle(now), [px, py] = pt(an, 137), [lx, ly] = pt(an - 4.2, 148.5), [rx, ry] = pt(an + 4.2, 148.5);
     s += `<path d="M${f1(px)} ${f1(py)}L${f1(lx)} ${f1(ly)}L${f1(rx)} ${f1(ry)}Z" fill="${p.ink}" stroke="${p.bg}" stroke-width="2" stroke-linejoin="round"/>`;

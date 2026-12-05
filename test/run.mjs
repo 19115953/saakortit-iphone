@@ -94,6 +94,27 @@ await test('FMI answers are cached; stale cache is used offline; no cache offlin
     assert.match(empty.widget.items.find((i) => i.type === 'text').text, /Säätietoja ei saatu/);
 });
 
+await test('FMI unreachable 5 min or more: temperature "?", no feels-like or wind; back online clears it', async () => {
+    const files = new Map();
+    const at = (min) => new Date(Date.parse(nowIso) + min * 60e3).toISOString();
+    const run = (min, fetchFails = false) => createScriptable({ fixtures, iconsDir, family: 'large', nowIso: at(min), parameter: 'Tampere', files, fetchFails }).run(code);
+    const ok = await run(0);
+    assert.ok(!ok.texts.includes('?') && ok.texts.some((t) => /m\/s/.test(t)));
+    const lost = await run(60, true);            // first failure: marked, but not yet 5 min
+    assert.ok(!lost.texts.includes('?'));
+    assert.ok(files.has('/cache/saakortit-net.json'));
+    const still = await run(64, true);
+    assert.ok(!still.texts.includes('?'), '4 min is not yet offline');
+    const off = await run(66, true);
+    assert.ok(off.texts.includes('?'), 'header temperature is "?"');
+    assert.ok(!off.texts.some((t) => /m\/s|tuntuu/.test(t)), 'no wind or feels-like in the header');
+    assert.ok(off.widget.items.some((i) => i.type === 'image'), 'the clock is still drawn');
+    assert.ok(off.widget.refreshAfterDate - Date.parse(at(66)) <= 5 * 60e3);
+    const back = await run(70);                  // cache is fresh, but the mark makes it fetch
+    assert.ok(back.requests.some((u) => u.includes('opendata.fmi.fi')));
+    assert.ok(!back.texts.includes('?') && !files.has('/cache/saakortit-net.json'));
+});
+
 // --------------------------------------------------------- clock alone ----
 
 const bundle = await build({ ...buildOptions(), entryPoints: [join(here, '../src/clock-svg.js')], format: 'esm', write: false });
@@ -207,6 +228,17 @@ await test('seam is always behind the now arrow (every minute over two hours)', 
         assert.ok(behind >= 4 && behind < 64, `min ${min}: seam end ${behind} min behind`);
         assert.ok(clockSvg({ hours: rows, base: 1, now, lat: 60.17, lon: 24.94, dark: false }));
     }
+});
+
+await test('clock offline: "?" in the centre, no wind arrow', async () => {
+    const rows = windy('2027-03-12T09:00:00+02:00', Array(12).fill(1), Array(12).fill(9), Array(12).fill(200));
+    const now = rows[0].epochtime - 900;
+    const on = clockSvg({ hours: rows, base: 1, now, lat: 61.5, lon: 23.76, dark: false });
+    const off = clockSvg({ hours: rows, base: 1, now, lat: 61.5, lon: 23.76, dark: false, offline: true });
+    assert.ok(on.wind && off.wind === null);
+    assert.match(off.svg, />\?<\/text>/);
+    assert.doesNotMatch(off.svg, /<rect [^>]*rx="12"/);   // no speed bubble
+    for (const dark of [false, true]) await png(clockSvg({ hours: rows, base: 1, now, lat: 61.5, lon: 23.76, dark, offline: true }).svg, `clock-offline-${dark ? 'dark' : 'light'}`);
 });
 
 console.log(`\n${passed} tests passed`);

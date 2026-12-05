@@ -10,6 +10,8 @@ const OBS_PARAMS = 'fmisid,stationname,distance,epochtime,t2m,ws_10min,wd_10min,
 export const FORECAST_TTL_MS = 30 * 60 * 1000;
 export const OBS_TTL_MS = 10 * 60 * 1000;
 export const PLACE_TTL_MS = 7 * 24 * 3600 * 1000;
+/** FMI unreachable this long or longer: no current temperature or wind is shown. */
+export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
 
 export const ll = (lat, lon) => `${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`;
 
@@ -35,17 +37,47 @@ async function getJson(params) {
 const fm = () => FileManager.local();
 const cachePath = (key) => fm().joinPath(fm().cacheDirectory(), `saakortit-${key.replace(/[^\w.,-]/g, '_')}.json`);
 
-/** Cached JSON younger than ttl, else fetch; on failure the stale copy (or throw if none). */
+// --------------------------------------------------------- reachability ----
+// Since when FMI has been unreachable (epoch ms, 0 = reachable): set by the first failed fetch,
+// cleared by the next successful one. Kept in a file, because every widget run is a new script run.
+
+const netPath = () => fm().joinPath(fm().cacheDirectory(), 'saakortit-net.json');
+
+export function offlineSince() {
+    try {
+        return fm().fileExists(netPath()) ? (JSON.parse(fm().readString(netPath())).offlineSince ?? 0) : 0;
+    } catch {
+        return 0;
+    }
+}
+
+function setOfflineSince(ms) {
+    if (offlineSince() === ms) return;
+    if (ms) fm().writeString(netPath(), JSON.stringify({ offlineSince: ms }));
+    else if (fm().fileExists(netPath())) fm().remove(netPath());
+}
+
+/** FMI unreachable for OFFLINE_AFTER_MS or longer. */
+export const isOffline = (nowMs) => { const t = offlineSince(); return t > 0 && nowMs - t >= OFFLINE_AFTER_MS; };
+
+/**
+ * Cached JSON younger than ttl, else fetch; on failure the stale copy (or throw if none).
+ * While FMI is marked unreachable the cache is not trusted to be fresh enough: fetch anyway,
+ * so the mark clears as soon as the network is back.
+ */
 export async function cached(key, ttlMs, nowMs, load) {
     const path = cachePath(key);
     const f = fm();
     const have = f.fileExists(path);
-    if (have && nowMs - f.modificationDate(path).getTime() < ttlMs) return { value: JSON.parse(f.readString(path)), stale: false };
+    if (have && !offlineSince() && nowMs - f.modificationDate(path).getTime() < ttlMs) return { value: JSON.parse(f.readString(path)), stale: false };
     try {
         const value = await load();
         f.writeString(path, JSON.stringify(value));
+        setOfflineSince(0);
         return { value, stale: false };
     } catch (e) {
+        // No answer at all (no network, timeout) or a server error = unreachable; a 4xx is FMI's answer.
+        if (!(e instanceof FmiError) || e.status >= 500) setOfflineSince(offlineSince() || nowMs);
         console.error(`saakortit: ${key}: ${e}`);
         if (have) return { value: JSON.parse(f.readString(path)), stale: true };
         throw e;

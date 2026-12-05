@@ -1,7 +1,7 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: cloud-sun;
-// saakortit 0.3.2: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
+// saakortit 0.4.0: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
 // Built from fmi-weather-app 0.3.2. https://github.com/19115953/saakortit-iphone
 // SVG renderer and glyph outlines from vartit-iphone; Liberation Sans, SIL Open Font License 1.1 (fonts/OFL.txt).
 
@@ -1096,7 +1096,7 @@ var saakortit = (() => {
     return (i < 0 ? forecast2 : forecast2.slice(i)).slice(0, 12);
   }
   var FIRST_HOUR_LEAD = 15 * 60;
-  function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1 }) {
+  function clockSvg({ hours, base, now, lat, lon, dark, centreDecimals = 1, offline = false }) {
     const rows = hours.slice(0, 12);
     if (rows.length < 12) return null;
     const p = dark ? PALETTE.dark : PALETTE.light;
@@ -1151,7 +1151,7 @@ var saakortit = (() => {
     s += `<circle cx="${C}" cy="${C}" r="${R_BASE}" fill="none" stroke="${p.ink}" stroke-opacity="0.5" stroke-width="1.2"/>`;
     const end = rows[11].epochtime + 1800, ep = parts(end);
     const seamText = `${formatWeekday(end)} ${ep.h}.${String(ep.m).padStart(2, "0")}`;
-    const wind = windOf(rows), tailOnSeam = !!wind && !wind.calm && angleGap(wind.from, a0) < 14;
+    const wind = offline ? null : windOf(rows), tailOnSeam = !!wind && !wind.calm && angleGap(wind.from, a0) < 14;
     const seamR = tailOnSeam ? 118 : R_SEAM_TEXT;
     s += `<path d="${wedge(a0 - SEAM_HALF, a0 + SEAM_HALF, R_CENTER, R_FACE + 1)}" fill="${p.seam}"/>`;
     {
@@ -1208,7 +1208,7 @@ var saakortit = (() => {
     }
     if (wind) s += windMarks(wind, p, dark);
     s += `<circle cx="${C}" cy="${C}" r="${R_CENTER}" fill="${p.centre}"/>`;
-    s += `<text x="${C}" y="${C - 3}" dy=".35em" font-size="19" font-weight="700" text-anchor="middle" fill="${p.ink}">${esc(plain(base, centreDecimals))}</text>`;
+    s += `<text x="${C}" y="${C - 3}" dy=".35em" font-size="19" font-weight="700" text-anchor="middle" fill="${p.ink}">${offline ? "?" : esc(plain(base, centreDecimals))}</text>`;
     s += `<text x="${C}" y="${C + 15}" dy=".35em" font-size="10" text-anchor="middle" fill="${p.muted}">nyt</text>`;
     const an = clockAngle(now), [px, py] = pt(an, 137), [lx, ly] = pt(an - 4.2, 148.5), [rx, ry] = pt(an + 4.2, 148.5);
     s += `<path d="M${f1(px)} ${f1(py)}L${f1(lx)} ${f1(ly)}L${f1(rx)} ${f1(ry)}Z" fill="${p.ink}" stroke="${p.bg}" stroke-width="2" stroke-linejoin="round"/>`;
@@ -1223,6 +1223,7 @@ var saakortit = (() => {
   var FORECAST_TTL_MS = 30 * 60 * 1e3;
   var OBS_TTL_MS = 10 * 60 * 1e3;
   var PLACE_TTL_MS = 7 * 24 * 3600 * 1e3;
+  var OFFLINE_AFTER_MS = 5 * 60 * 1e3;
   var ll = (lat, lon) => `${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`;
   var query = (params) => Object.entries({ format: "json", lang: "fi", ...params }).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   var FmiError = class extends Error {
@@ -1234,7 +1235,7 @@ var saakortit = (() => {
   async function getJson(params) {
     const req = new Request(`${BASE}?${query(params)}`);
     req.timeoutInterval = 15;
-    req.headers = { "User-Agent": `saakortit-iphone/${"0.3.2"} (claude_koodari@pm.me)` };
+    req.headers = { "User-Agent": `saakortit-iphone/${"0.4.0"} (claude_koodari@pm.me)` };
     const body = await req.loadString();
     const status = req.response?.statusCode ?? 0;
     if (status < 200 || status > 299) throw new FmiError(status, body.trim().slice(0, 200) || `FMI HTTP ${status}`);
@@ -1242,16 +1243,35 @@ var saakortit = (() => {
   }
   var fm = () => FileManager.local();
   var cachePath = (key) => fm().joinPath(fm().cacheDirectory(), `saakortit-${key.replace(/[^\w.,-]/g, "_")}.json`);
+  var netPath = () => fm().joinPath(fm().cacheDirectory(), "saakortit-net.json");
+  function offlineSince() {
+    try {
+      return fm().fileExists(netPath()) ? JSON.parse(fm().readString(netPath())).offlineSince ?? 0 : 0;
+    } catch {
+      return 0;
+    }
+  }
+  function setOfflineSince(ms) {
+    if (offlineSince() === ms) return;
+    if (ms) fm().writeString(netPath(), JSON.stringify({ offlineSince: ms }));
+    else if (fm().fileExists(netPath())) fm().remove(netPath());
+  }
+  var isOffline = (nowMs) => {
+    const t = offlineSince();
+    return t > 0 && nowMs - t >= OFFLINE_AFTER_MS;
+  };
   async function cached(key, ttlMs, nowMs, load) {
     const path = cachePath(key);
     const f = fm();
     const have = f.fileExists(path);
-    if (have && nowMs - f.modificationDate(path).getTime() < ttlMs) return { value: JSON.parse(f.readString(path)), stale: false };
+    if (have && !offlineSince() && nowMs - f.modificationDate(path).getTime() < ttlMs) return { value: JSON.parse(f.readString(path)), stale: false };
     try {
       const value = await load();
       f.writeString(path, JSON.stringify(value));
+      setOfflineSince(0);
       return { value, stale: false };
     } catch (e) {
+      if (!(e instanceof FmiError) || e.status >= 500) setOfflineSince(offlineSince() || nowMs);
       console.error(`saakortit: ${key}: ${e}`);
       if (have) return { value: JSON.parse(f.readString(path)), stale: true };
       throw e;
@@ -1342,16 +1362,16 @@ var saakortit = (() => {
       return null;
     }
   }
-  function widgetModel({ place, forecast: forecast2, observations: observations2, nowSec }) {
+  function widgetModel({ place, forecast: forecast2, observations: observations2, nowSec, offline = false, offlineSince: offlineSince2 = 0 }) {
     const step = currentForecast(forecast2, nowSec);
-    const obs = latestObservation(observations2, nowSec);
+    const obs = offline ? null : latestObservation(observations2, nowSec);
     const fromObs = obs?.temperature != null;
     const temp = obs?.temperature ?? step?.temperature;
-    const ws = obs?.windSpeed ?? step?.windspeedms;
+    const ws = offline ? null : obs?.windSpeed ?? step?.windspeedms;
     const wd = obs?.windSpeed != null ? obs.windDirection : step?.winddirection;
     const gust = obs?.windSpeed != null ? obs.windGust : step?.hourlymaximumgust;
     const details = [
-      step?.feelslike != null ? `tuntuu ${formatTemp(step.feelslike)}` : "",
+      !offline && step?.feelslike != null ? `tuntuu ${formatTemp(step.feelslike)}` : "",
       ws != null ? `${wd != null ? ARROWS[sector(wd)] + " " : ""}${formatNumber(ws)} m/s${wd != null ? " " + compass(wd) : ""}${gust != null && gust >= ws + 2 ? `, puuskat ${formatNumber(gust)}` : ""}` : ""
     ].filter(Boolean).join("  ");
     return {
@@ -1360,11 +1380,12 @@ var saakortit = (() => {
       lat: place.lat,
       lon: place.lon,
       temp,
+      offline,
       decimals: fromObs ? 1 : 0,
       symbol: step?.smartsymbol,
       description: step?.smartsymboltext ?? "",
       details,
-      source: fromObs ? `Havainto ${formatHM(obs.time)} \xB7 ${obs.station}` : "Ennuste",
+      source: offline ? `Ei yhteytt\xE4 klo ${formatHM(Math.floor(offlineSince2 / 1e3))} alkaen` : fromObs ? `Havainto ${formatHM(obs.time)} \xB7 ${obs.station}` : "Ennuste",
       hours: clockHours(forecast2, nowSec),
       days: dailySummary(forecast2, nowSec, 6).filter((d) => !d.isToday)
     };
@@ -1435,7 +1456,7 @@ var saakortit = (() => {
     ctx.opaque = false;
     ctx.respectScreenScale = true;
     const L = layoutFor(family, size);
-    const clock = clockSvg({ hours: m.hours, base: m.temp ?? m.hours[0]?.temperature ?? 0, now: nowSec, lat: m.lat, lon: m.lon, dark, centreDecimals: m.decimals });
+    const clock = clockSvg({ hours: m.hours, base: m.temp ?? m.hours[0]?.temperature ?? 0, now: nowSec, lat: m.lat, lon: m.lon, dark, centreDecimals: m.decimals, offline: m.offline });
     if (clock) {
       const r = L.clock;
       renderSvg(clock.svg, backendFor(ctx), { x: r.x, y: r.y, width: r.size, height: r.size }, { tolerance: 0.3 / scale });
@@ -1448,7 +1469,7 @@ var saakortit = (() => {
     }
     if (L.header) {
       const h = L.header;
-      const tempStr = formatTemp(m.temp, m.decimals);
+      const tempStr = m.offline ? "?" : formatTemp(m.temp, m.decimals);
       if (h.compact) {
         text(ctx, m.name, h.x, h.y, h.width, 22, { size: 17, bold: true, color: th.text });
         const img = m.symbol != null ? await icons(m.symbol, dark) : null;
@@ -1529,7 +1550,9 @@ var saakortit = (() => {
       } else {
         widget.url = `${SITE}/?w=@${place.lat.toFixed(2)},${place.lon.toFixed(2)}:hourly-p`;
         const [fc, obs] = await Promise.all([forecast(place.lat, place.lon, nowMs), observations(place.lat, place.lon, nowMs).catch(() => ({ value: [] }))]);
-        const m = widgetModel({ place, forecast: fc.value, observations: obs.value, nowSec });
+        const offline = isOffline(nowMs);
+        const m = widgetModel({ place, forecast: fc.value, observations: obs.value, nowSec, offline, offlineSince: offlineSince() });
+        if (offlineSince()) widget.refreshAfterDate = new Date(nowMs + 5 * 6e4);
         const size = widgetSize(family, Device.screenSize());
         const image = await drawWidget(m, family, size, { dark, nowSec, scale: Device.screenScale(), icons: loadIcon });
         const img = widget.addImage(image);

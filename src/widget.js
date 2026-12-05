@@ -81,16 +81,18 @@ export async function loadIcon(code, white) {
 // ---------------------------------------------------------------- model ----
 
 /** Everything the widget shows, from the FMI answers (pure; tested). */
-export function widgetModel({ place, forecast, observations, nowSec }) {
+export function widgetModel({ place, forecast, observations, nowSec, offline = false, offlineSince = 0 }) {
     const step = currentForecast(forecast, nowSec);
-    const obs = latestObservation(observations, nowSec);
+    // offline = FMI unreachable for 5 min or more: no current temperature, feels-like or wind
+    // (they'd be old); the clock's bars compare against the forecast for now instead.
+    const obs = offline ? null : latestObservation(observations, nowSec);
     const fromObs = obs?.temperature != null;
     const temp = obs?.temperature ?? step?.temperature;
-    const ws = obs?.windSpeed ?? step?.windspeedms;
+    const ws = offline ? null : obs?.windSpeed ?? step?.windspeedms;
     const wd = obs?.windSpeed != null ? obs.windDirection : step?.winddirection;
     const gust = obs?.windSpeed != null ? obs.windGust : step?.hourlymaximumgust;
     const details = [
-        step?.feelslike != null ? `tuntuu ${formatTemp(step.feelslike)}` : '',
+        !offline && step?.feelslike != null ? `tuntuu ${formatTemp(step.feelslike)}` : '',
         ws != null ? `${wd != null ? ARROWS[sector(wd)] + ' ' : ''}${formatNumber(ws)} m/s${wd != null ? ' ' + compass(wd) : ''}${gust != null && gust >= ws + 2 ? `, puuskat ${formatNumber(gust)}` : ''}` : '',
     ].filter(Boolean).join('  ');
     return {
@@ -99,11 +101,12 @@ export function widgetModel({ place, forecast, observations, nowSec }) {
         lat: place.lat,
         lon: place.lon,
         temp,
+        offline,
         decimals: fromObs ? 1 : 0,
         symbol: step?.smartsymbol,
         description: step?.smartsymboltext ?? '',
         details,
-        source: fromObs ? `Havainto ${formatHM(obs.time)} · ${obs.station}` : 'Ennuste',
+        source: offline ? `Ei yhteyttä klo ${formatHM(Math.floor(offlineSince / 1000))} alkaen` : fromObs ? `Havainto ${formatHM(obs.time)} · ${obs.station}` : 'Ennuste',
         hours: clockHours(forecast, nowSec),
         days: dailySummary(forecast, nowSec, 6).filter((d) => !d.isToday),
     };
@@ -187,7 +190,7 @@ export async function drawWidget(m, family, size, { dark, nowSec, scale = 3, ico
     const L = layoutFor(family, size);
 
     // Clock.
-    const clock = clockSvg({ hours: m.hours, base: m.temp ?? m.hours[0]?.temperature ?? 0, now: nowSec, lat: m.lat, lon: m.lon, dark, centreDecimals: m.decimals });
+    const clock = clockSvg({ hours: m.hours, base: m.temp ?? m.hours[0]?.temperature ?? 0, now: nowSec, lat: m.lat, lon: m.lon, dark, centreDecimals: m.decimals, offline: m.offline });
     if (clock) {
         const r = L.clock;
         renderSvg(clock.svg, backendFor(ctx), { x: r.x, y: r.y, width: r.size, height: r.size }, { tolerance: 0.3 / scale });
@@ -202,7 +205,7 @@ export async function drawWidget(m, family, size, { dark, nowSec, scale = 3, ico
     // Header: place, symbol + temperature, details.
     if (L.header) {
         const h = L.header;
-        const tempStr = formatTemp(m.temp, m.decimals);
+        const tempStr = m.offline ? '?' : formatTemp(m.temp, m.decimals);
         if (h.compact) {
             text(ctx, m.name, h.x, h.y, h.width, 22, { size: 17, bold: true, color: th.text });
             const img = m.symbol != null ? await icons(m.symbol, dark) : null;
@@ -294,7 +297,10 @@ export async function main() {
         } else {
             widget.url = `${SITE}/?w=@${place.lat.toFixed(2)},${place.lon.toFixed(2)}:hourly-p`;
             const [fc, obs] = await Promise.all([fmi.forecast(place.lat, place.lon, nowMs), fmi.observations(place.lat, place.lon, nowMs).catch(() => ({ value: [] }))]);
-            const m = widgetModel({ place, forecast: fc.value, observations: obs.value, nowSec });
+            const offline = fmi.isOffline(nowMs);
+            const m = widgetModel({ place, forecast: fc.value, observations: obs.value, nowSec, offline, offlineSince: fmi.offlineSince() });
+            // Unreachable: ask iOS to run again sooner, so "?" shows (and goes) without a long wait.
+            if (fmi.offlineSince()) widget.refreshAfterDate = new Date(nowMs + 5 * 60000);
             const size = widgetSize(family, Device.screenSize());
             const image = await drawWidget(m, family, size, { dark, nowSec, scale: Device.screenScale(), icons: loadIcon });
             const img = widget.addImage(image);
