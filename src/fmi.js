@@ -6,7 +6,7 @@
 
 const BASE = 'https://opendata.fmi.fi/timeseries';
 const FORECAST_PARAMS = 'epochtime,temperature,feelslike,smartsymbol,smartsymboltext,windspeedms,winddirection,hourlymaximumgust,precipitation1h,pop';
-const OBS_PARAMS = 'fmisid,stationname,distance,epochtime,t2m,ws_10min,wd_10min,wg_10min,r_1h';
+const OBS_PARAMS = 'fmisid,stationname,distance,epochtime,t2m,ws_10min,wd_10min,wg_10min,r_1h,snow_aws';
 export const FORECAST_TTL_MS = 30 * 60 * 1000;
 export const OBS_TTL_MS = 10 * 60 * 1000;
 export const PLACE_TTL_MS = 7 * 24 * 3600 * 1000;

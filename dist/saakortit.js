@@ -1,8 +1,8 @@
 // Variables used by Scriptable.
 // These must be at the very top of the file. Do not edit.
 // icon-color: blue; icon-glyph: cloud-sun;
-// saakortit 0.4.0: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
-// Built from fmi-weather-app 0.3.2. https://github.com/19115953/saakortit-iphone
+// saakortit 0.5.0: sääkello (saa.vartit.fi) iPhonen widgetinä. Data: Ilmatieteen laitos, CC BY 4.0.
+// Built from fmi-weather-app 0.4.0. https://github.com/19115953/saakortit-iphone
 // SVG renderer and glyph outlines from vartit-iphone; Liberation Sans, SIL Open Font License 1.1 (fonts/OFL.txt).
 
 var saakortit = (() => {
@@ -94,6 +94,11 @@ var saakortit = (() => {
         out.distance = w.st.distance;
         out.time = w.r.epochtime;
       }
+    }
+    const snow = pick("snow_aws");
+    if (snow && Math.round(snow.r.snow_aws) >= 1) {
+      out.snowDepth = Math.round(snow.r.snow_aws);
+      out.snowStation = snow.st.name;
     }
     return out;
   }
@@ -1219,7 +1224,7 @@ var saakortit = (() => {
   // src/fmi.js
   var BASE = "https://opendata.fmi.fi/timeseries";
   var FORECAST_PARAMS = "epochtime,temperature,feelslike,smartsymbol,smartsymboltext,windspeedms,winddirection,hourlymaximumgust,precipitation1h,pop";
-  var OBS_PARAMS = "fmisid,stationname,distance,epochtime,t2m,ws_10min,wd_10min,wg_10min,r_1h";
+  var OBS_PARAMS = "fmisid,stationname,distance,epochtime,t2m,ws_10min,wd_10min,wg_10min,r_1h,snow_aws";
   var FORECAST_TTL_MS = 30 * 60 * 1e3;
   var OBS_TTL_MS = 10 * 60 * 1e3;
   var PLACE_TTL_MS = 7 * 24 * 3600 * 1e3;
@@ -1235,7 +1240,7 @@ var saakortit = (() => {
   async function getJson(params) {
     const req = new Request(`${BASE}?${query(params)}`);
     req.timeoutInterval = 15;
-    req.headers = { "User-Agent": `saakortit-iphone/${"0.4.0"} (claude_koodari@pm.me)` };
+    req.headers = { "User-Agent": `saakortit-iphone/${"0.5.0"} (claude_koodari@pm.me)` };
     const body = await req.loadString();
     const status = req.response?.statusCode ?? 0;
     if (status < 200 || status > 299) throw new FmiError(status, body.trim().slice(0, 200) || `FMI HTTP ${status}`);
@@ -1372,7 +1377,9 @@ var saakortit = (() => {
     const gust = obs?.windSpeed != null ? obs.windGust : step?.hourlymaximumgust;
     const details = [
       !offline && step?.feelslike != null ? `tuntuu ${formatTemp(step.feelslike)}` : "",
-      ws != null ? `${wd != null ? ARROWS[sector(wd)] + " " : ""}${formatNumber(ws)} m/s${wd != null ? " " + compass(wd) : ""}${gust != null && gust >= ws + 2 ? `, puuskat ${formatNumber(gust)}` : ""}` : ""
+      ws != null ? `${wd != null ? ARROWS[sector(wd)] + " " : ""}${formatNumber(ws)} m/s${wd != null ? " " + compass(wd) : ""}${gust != null && gust >= ws + 2 ? `, puuskat ${formatNumber(gust)}` : ""}` : "",
+      // Snow depth: nearest station measuring it, only when there is snow (weather.js).
+      obs?.snowDepth ? `lumi ${obs.snowDepth} cm` : ""
     ].filter(Boolean).join("  ");
     return {
       name: place.name,
@@ -1384,6 +1391,7 @@ var saakortit = (() => {
       decimals: fromObs ? 1 : 0,
       symbol: step?.smartsymbol,
       description: step?.smartsymboltext ?? "",
+      snow: obs?.snowDepth ?? null,
       details,
       source: offline ? `Ei yhteytt\xE4 klo ${formatHM(Math.floor(offlineSince2 / 1e3))} alkaen` : fromObs ? `Havainto ${formatHM(obs.time)} \xB7 ${obs.station}` : "Ennuste",
       hours: clockHours(forecast2, nowSec),
@@ -1475,14 +1483,15 @@ var saakortit = (() => {
         const img = m.symbol != null ? await icons(m.symbol, dark) : null;
         if (img) ctx.drawImageInRect(img, new Rect(h.x - 4, h.y + 22, 40, 40));
         text(ctx, tempStr, h.x + 38, h.y + 24, h.width - 38, 36, { size: 30, bold: true, color: th.text });
-        text(ctx, m.description, h.x, h.y + 62, h.width, 16, { size: 12, color: th.muted });
+        text(ctx, m.snow ? `${m.description} \xB7 lumi ${m.snow} cm` : m.description, h.x, h.y + 62, h.width, 16, { size: 12, color: th.muted });
       } else {
         text(ctx, m.name, h.x, h.y + 6, h.width * 0.55, 24, { size: 19, bold: true, color: th.text });
         text(ctx, tempStr, h.x, h.y, h.width, 38, { size: 32, bold: true, color: th.text, align: "right" });
         const img = m.symbol != null ? await icons(m.symbol, dark) : null;
         const tw = tempStr.length * 18 + 12;
         if (img) ctx.drawImageInRect(img, new Rect(h.x + h.width - tw - 40, h.y + 1, 38, 38));
-        text(ctx, `${m.description}   ${m.details}`, h.x, h.y + 38, h.width, 16, { size: 12, color: th.muted });
+        const line = `${m.description}   ${m.details}`;
+        text(ctx, line.length > 52 && m.details ? m.details : line, h.x, h.y + 38, h.width, 16, { size: 12, color: th.muted });
       }
     }
     if (L.days) {

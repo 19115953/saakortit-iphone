@@ -94,6 +94,8 @@ export function widgetModel({ place, forecast, observations, nowSec, offline = f
     const details = [
         !offline && step?.feelslike != null ? `tuntuu ${formatTemp(step.feelslike)}` : '',
         ws != null ? `${wd != null ? ARROWS[sector(wd)] + ' ' : ''}${formatNumber(ws)} m/s${wd != null ? ' ' + compass(wd) : ''}${gust != null && gust >= ws + 2 ? `, puuskat ${formatNumber(gust)}` : ''}` : '',
+        // Snow depth: nearest station measuring it, only when there is snow (weather.js).
+        obs?.snowDepth ? `lumi ${obs.snowDepth} cm` : '',
     ].filter(Boolean).join('  ');
     return {
         name: place.name,
@@ -105,6 +107,7 @@ export function widgetModel({ place, forecast, observations, nowSec, offline = f
         decimals: fromObs ? 1 : 0,
         symbol: step?.smartsymbol,
         description: step?.smartsymboltext ?? '',
+        snow: obs?.snowDepth ?? null,
         details,
         source: offline ? `Ei yhteyttä klo ${formatHM(Math.floor(offlineSince / 1000))} alkaen` : fromObs ? `Havainto ${formatHM(obs.time)} · ${obs.station}` : 'Ennuste',
         hours: clockHours(forecast, nowSec),
@@ -211,14 +214,18 @@ export async function drawWidget(m, family, size, { dark, nowSec, scale = 3, ico
             const img = m.symbol != null ? await icons(m.symbol, dark) : null;
             if (img) ctx.drawImageInRect(img, new Rect(h.x - 4, h.y + 22, 40, 40));
             text(ctx, tempStr, h.x + 38, h.y + 24, h.width - 38, 36, { size: 30, bold: true, color: th.text });
-            text(ctx, m.description, h.x, h.y + 62, h.width, 16, { size: 12, color: th.muted });
+            // Compact header (medium): no room for the details, but snow depth fits after the description.
+            text(ctx, m.snow ? `${m.description} · lumi ${m.snow} cm` : m.description, h.x, h.y + 62, h.width, 16, { size: 12, color: th.muted });
         } else {
             text(ctx, m.name, h.x, h.y + 6, h.width * 0.55, 24, { size: 19, bold: true, color: th.text });
             text(ctx, tempStr, h.x, h.y, h.width, 38, { size: 32, bold: true, color: th.text, align: 'right' });
             const img = m.symbol != null ? await icons(m.symbol, dark) : null;
             const tw = tempStr.length * 18 + 12;   // ≈ width of the temperature at 32 pt bold, plus a gap
             if (img) ctx.drawImageInRect(img, new Rect(h.x + h.width - tw - 40, h.y + 1, 38, 38));
-            text(ctx, `${m.description}   ${m.details}`, h.x, h.y + 38, h.width, 16, { size: 12, color: th.muted });
+            // One line (~55 characters at 12 pt): when wind, gusts and snow make it longer, the
+            // description goes first (the symbol shows the weather), so the values stay whole.
+            const line = `${m.description}   ${m.details}`;
+            text(ctx, line.length > 52 && m.details ? m.details : line, h.x, h.y + 38, h.width, 16, { size: 12, color: th.muted });
         }
     }
 

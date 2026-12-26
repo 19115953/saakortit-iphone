@@ -115,6 +115,18 @@ await test('FMI unreachable 5 min or more: temperature "?", no feels-like or win
     assert.ok(!back.texts.includes('?') && !files.has('/cache/saakortit-net.json'));
 });
 
+await test('snow depth: large header details and medium description line; none without snow', async () => {
+    // The fixture's farthest station measures snow, the others don't.
+    const far = Math.max(...fixtures.observations.map((r) => r.distance));
+    const snowy = { ...fixtures, observations: fixtures.observations.map((r) => ({ ...r, snow_aws: r.distance === far ? 22.6 : null })) };
+    const large = await createScriptable({ fixtures: snowy, iconsDir, family: 'large', nowIso, parameter: 'Tampere' }).run(code);
+    assert.ok(large.texts.some((t) => t.endsWith('lumi 23 cm')), large.texts.join(' | '));
+    const medium = await createScriptable({ fixtures: snowy, iconsDir, family: 'medium', nowIso, parameter: 'Tampere' }).run(code);
+    assert.ok(medium.texts.some((t) => / · lumi 23 cm$/.test(t)), medium.texts.join(' | '));
+    const bare = await createScriptable({ fixtures, iconsDir, family: 'large', nowIso, parameter: 'Tampere' }).run(code);
+    assert.ok(!bare.texts.some((t) => /lumi/.test(t)));
+});
+
 // --------------------------------------------------------- clock alone ----
 
 const bundle = await build({ ...buildOptions(), entryPoints: [join(here, '../src/clock-svg.js')], format: 'esm', write: false });

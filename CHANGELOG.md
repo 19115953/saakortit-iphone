@@ -1,5 +1,16 @@
 # Muutokset / Changelog
 
+## 0.5.0 – 2026-12-26
+
+- **Lumensyvyys:** talvella näkyy lumen syvyys, esim. ”lumi 35 cm”: suuressa widgetissä
+  tuulen perässä, keskikokoisessa sääkuvauksen perässä. Se tulee lähimmältä asemalta, joka
+  mittaa lunta (kaikki eivät mittaa). Kun maassa ei ole lunta, sitä ei näytetä. Jos suuren
+  widgetin rivi kasvaa liian pitkäksi, sääkuvaus jää pois (symboli näyttää sään).
+
+*Snow depth: in winter "lumi 35 cm" is shown (large: after the wind; medium: after the weather
+description), from the nearest station that measures snow. Not shown without snow on the
+ground. When the large widget's line gets too long, the description is dropped.*
+
 ## 0.4.0 – 2026-12-05
 
 - Kun Ilmatieteen laitokseen ei ole saatu yhteyttä 5 minuuttiin, lämpötilan paikalla on **?**,
